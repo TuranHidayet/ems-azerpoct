@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use App\Enums\OrderStatus;
 use App\Models\OrderStatusLog;
-use App\Casts\OrderStatusCast;
 
 class Order extends Model
 {
@@ -44,10 +43,6 @@ class Order extends Model
         'status',
     ];
 
-    /**
-     * @var OrderStatus|null
-     */
-    public $status;
 
     protected $casts = [
         'extra_services' => 'array',
@@ -56,7 +51,7 @@ class Order extends Model
         'status' => OrderStatus::class,
     ];
 
-    public function setStatus(OrderStatus $status): void
+    public function setStatus(OrderStatus $status, ?int $userId = null): void
     {
         $oldStatus = $this->status;
         $this->status = $status;
@@ -64,8 +59,8 @@ class Order extends Model
 
         OrderStatusLog::create([
             'order_id' => $this->id,
-            'changed_by' => auth()->id(),
-            'old_status' => $oldStatus->value ?? null,
+            'changed_by' => $userId ?? auth()->id(),
+            'old_status' => $oldStatus?->value,
             'new_status' => $status->value,
         ]);
     }

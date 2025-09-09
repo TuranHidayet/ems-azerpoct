@@ -23,42 +23,21 @@ class OrderController extends Controller
         return response()->json($order);
     }
 
-    // Burada artıq StoreOrderRequest istifadə olunur
     public function store(StoreOrderRequest $request)
     {
-        $order = Order::create($request->validated());
+        $data = $request->validated();
+
+        $data['status'] = OrderStatus::NEW;
+
+        $order = Order::create($data);
+
         event(new OrderCreated($order));
 
         return response()->json([
             'message' => 'Sifariş uğurla yaradıldı',
-            'order' => $order
-        ], 201);
-    }
-
-public function updateStatus(Request $request, Order $order)
-{
-    $oldStatus = $order->status;
-
-    try {
-        // Enum yarada bilərmi yoxla
-        $newStatus = OrderStatus::from($request->status);
-        
-        $order->status = $newStatus;
-        $order->save();
-
-        event(new OrderStatusChanged($order));
-
-        return response()->json([
-            'message' => "Order #{$order->id} statusu {$oldStatus?->value} → {$newStatus->value} oldu.",
-            'order' => $order
+            'order' => $order,
         ]);
-        
-    } catch (\ValueError $e) {
-        return response()->json([
-            'error' => 'Yanlış status dəyəri: ' . $request->status
-        ], 400);
     }
-}
 
     public function update(Request $request, $id)
     {
@@ -76,6 +55,29 @@ public function updateStatus(Request $request, Order $order)
 
         return response()->json($order);
     }
+
+        public function updateStatus(Request $request, Order $order)
+{
+    $oldStatus = $order->status?->value; // enum → string
+
+    try {
+        $newStatus = OrderStatus::from($request->status);
+
+        $order->status = $newStatus; // enum obyektini təyin et
+        $order->save();
+
+        event(new OrderStatusChanged($order, $oldStatus, $newStatus->value));
+
+        return response()->json([
+            'message' => "Order #{$order->id} statusu {$oldStatus} → {$newStatus->value} oldu.",
+            'order' => $order
+        ]);
+    } catch (\ValueError $e) {
+        return response()->json([
+            'error' => 'Yanlış status dəyəri: ' . $request->status
+        ], 400);
+    }
+}
 
     public function destroy($id)
     {
