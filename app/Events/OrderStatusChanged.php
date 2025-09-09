@@ -19,9 +19,13 @@ class OrderStatusChanged
      * Create a new event instance.
      */
     public $order;
-    public function __construct(Order $order)
+    public $oldStatus;
+    public $newStatus;
+    public function __construct(Order $order, string $oldStatus, string $newStatus)
     {
         $this->order = $order;
+        $this->oldStatus = $oldStatus;
+        $this->newStatus = $newStatus;
     }
 
     /**

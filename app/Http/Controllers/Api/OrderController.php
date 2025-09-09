@@ -56,28 +56,29 @@ class OrderController extends Controller
         return response()->json($order);
     }
 
-        public function updateStatus(Request $request, Order $order)
-{
-    $oldStatus = $order->status?->value; // enum → string
+    public function updateStatus(Request $request, Order $order)
+    {
+        $oldStatus = $order->status?->value;
 
-    try {
-        $newStatus = OrderStatus::from($request->status);
+        try {
+            $newStatus = OrderStatus::from($request->status);
 
-        $order->status = $newStatus; // enum obyektini təyin et
-        $order->save();
+            $order->status = $newStatus;
+            $order->save();
 
-        event(new OrderStatusChanged($order, $oldStatus, $newStatus->value));
 
-        return response()->json([
-            'message' => "Order #{$order->id} statusu {$oldStatus} → {$newStatus->value} oldu.",
-            'order' => $order
-        ]);
-    } catch (\ValueError $e) {
-        return response()->json([
-            'error' => 'Yanlış status dəyəri: ' . $request->status
-        ], 400);
+            event(new OrderStatusChanged($order, $oldStatus, $newStatus->value));
+
+            return response()->json([
+                'message' => "Order #{$order->id} statusu {$oldStatus} → {$newStatus->value} oldu.",
+                'order' => $order
+            ]);
+        } catch (\ValueError $e) {
+            return response()->json([
+                'error' => 'Yanlış status dəyəri: ' . $request->status
+            ], 400);
+        }
     }
-}
 
     public function destroy($id)
     {

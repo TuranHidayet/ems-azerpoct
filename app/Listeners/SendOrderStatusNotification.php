@@ -4,6 +4,7 @@ namespace App\Listeners;
 
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\InteractsWithQueue;
+use App\Models\OrderStatusLog;
 
 class SendOrderStatusNotification
 {
@@ -22,6 +23,13 @@ class SendOrderStatusNotification
     {
         $order = $event->order;
 
-        info("Bildiriş: Order #{$order->id} statusu {$order->status->value} oldu.");
+         OrderStatusLog::create([
+            'order_id'   => $order->id,
+            'changed_by' => auth()->id() ?? null, 
+            'old_status' => $event->oldStatus, 
+            'new_status' => $event->newStatus,         
+        ]);
+
+        info("Bildiriş: Sifariş #{$order->id} statusu {$event->newStatus} oldu.");
     }
 }
