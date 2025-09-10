@@ -8,18 +8,18 @@ use App\Http\Requests\StoreOrderRequest;
 use Illuminate\Http\Request;
 use App\Events\OrderCreated;
 use App\Events\OrderStatusChanged;
-use App\Enums\OrderStatus;
+use App\Models\OrderStatus;
 
 class OrderController extends Controller
 {
     public function index()
     {
-        return response()->json(Order::latest()->get());
+        return response()->json(Order::with('status')->latest()->get());
     }
 
     public function show($id)
     {
-        $order = Order::findOrFail($id);
+        $order = Order::with('status')->findOrFail($id);
         return response()->json($order);
     }
 
@@ -27,24 +27,31 @@ class OrderController extends Controller
     {
         $data = $request->validated();
 
-        $data['status'] = OrderStatus::NEW;
+        $status = OrderStatus::where('key', 'new')->firstOrFail();
+        $data['status_id'] = $status->id;
+
+        $data['source'] = $request->header('X-Order-Source') ?? 'mobile_app';
+        $data['created_by'] = auth()->id();
 
         $order = Order::create($data);
 
         event(new OrderCreated($order));
 
+        info("Yeni sifariş yaradıldı: #{$order->id}, mənbə: {$order->source}");
+
         return response()->json([
             'message' => 'Sifariş uğurla yaradıldı',
-            'order' => $order,
+            'data' => $order->load('status'),
         ]);
     }
+
 
     public function update(Request $request, $id)
     {
         $order = Order::findOrFail($id);
 
         $validated = $request->validate([
-            'status' => 'sometimes|string|max:50',
+            'status_id' => 'sometimes|exists:order_statuses,id',
             'is_paid' => 'sometimes|boolean',
             'price' => 'sometimes|numeric|min:0',
             'instructions' => 'sometimes|string|max:500',
@@ -53,32 +60,30 @@ class OrderController extends Controller
 
         $order->update($validated);
 
-        return response()->json($order);
+        return response()->json($order->load('status'));
     }
 
     public function updateStatus(Request $request, Order $order)
     {
-        $oldStatus = $order->status?->value;
+        $oldStatus = $order->status?->key;
 
-        try {
-            $newStatus = OrderStatus::from($request->status);
+        $validated = $request->validate([
+            'status_key' => 'required|string|exists:order_statuses,key'
+        ]);
 
-            $order->status = $newStatus;
-            $order->save();
+        $newStatus = OrderStatus::where('key', $validated['status_key'])->firstOrFail();
 
+        $order->status_id = $newStatus->id;
+        $order->save();
 
-            event(new OrderStatusChanged($order, $oldStatus, $newStatus->value));
+        event(new OrderStatusChanged($order, $oldStatus, $newStatus->key));
 
-            return response()->json([
-                'message' => "Order #{$order->id} statusu {$oldStatus} → {$newStatus->value} oldu.",
-                'order' => $order
-            ]);
-        } catch (\ValueError $e) {
-            return response()->json([
-                'error' => 'Yanlış status dəyəri: ' . $request->status
-            ], 400);
-        }
+        return response()->json([
+            'message' => "Order #{$order->id} statusu {$oldStatus} → {$newStatus->key} oldu.",
+            'data' => $order->load('status')
+        ]);
     }
+
 
     public function destroy($id)
     {

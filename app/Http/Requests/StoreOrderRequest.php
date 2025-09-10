@@ -53,7 +53,7 @@ class StoreOrderRequest extends FormRequest
             'extra_services' => 'nullable|array',
 
             // status
-            'status' => 'nullable|string|max:50',
+            'created_by' => 'nullable|integer|exists:users,id'
         ];
     }
 }

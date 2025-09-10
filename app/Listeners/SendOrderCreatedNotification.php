@@ -5,6 +5,7 @@ namespace App\Listeners;
 use App\Events\OrderCreated;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\InteractsWithQueue;
+use App\Models\OrderStatusLog;
 
 class SendOrderCreatedNotification
 {
@@ -23,8 +24,13 @@ class SendOrderCreatedNotification
     {
         $order = $event->order;
 
-        // Log yazmaq üçün
         info("Bildiriş: Order #{$order->id} yaradıldı.");
+
+        OrderStatusLog::create([
+            'order_id'   => $order->id,
+            'new_status' => $order->status?->key, 
+            'changed_by' => auth()->id(),
+        ]);
 
         // Burada push notification, SMS və ya email göndərə bilərsən
         // Məsələn:

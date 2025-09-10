@@ -3,8 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use App\Enums\OrderStatus;
 use App\Models\OrderStatusLog;
+use App\Models\OrderStatus;
 
 class Order extends Model
 {
@@ -38,9 +38,9 @@ class Order extends Model
         // extras
         'instructions',
         'extra_services',
+        'status_id',
 
-        // status
-        'status',
+        'created_by',
     ];
 
 
@@ -48,20 +48,16 @@ class Order extends Model
         'extra_services' => 'array',
         'is_paid' => 'boolean',
         'price' => 'decimal:2',
-        'status' => OrderStatus::class,
     ];
 
-    public function setStatus(OrderStatus $status, ?int $userId = null): void
+    public function statusLogs()
     {
-        $oldStatus = $this->status;
-        $this->status = $status;
-        $this->save();
-
-        OrderStatusLog::create([
-            'order_id' => $this->id,
-            'changed_by' => $userId ?? auth()->id(),
-            'old_status' => $oldStatus?->value,
-            'new_status' => $status->value,
-        ]);
+        return $this->hasMany(OrderStatusLog::class);
     }
+
+    public function status()
+    {
+        return $this->belongsTo(OrderStatus::class, 'status_id');
+    }
+
 }
