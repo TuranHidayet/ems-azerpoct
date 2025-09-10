@@ -4,6 +4,8 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\OrderStatusController;
+use App\Http\Controllers\Api\DeliveryTypeController;
+use App\Http\Controllers\Api\PackageTypeController;
 
 
 
@@ -19,3 +21,7 @@ Route::middleware('auth:sanctum')->group(function() {
 });
 
 Route::apiResource('order-statuses', OrderStatusController::class);
+
+Route::apiResource('delivery-types', DeliveryTypeController::class);
+
+Route::apiResource('package-types', PackageTypeController::class);
