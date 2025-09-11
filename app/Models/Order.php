@@ -17,12 +17,18 @@ class Order extends Model
         'sender_phone',
         'sender_address',
         'sender_email',
+        'sender_building',
+        'sender_floor',
+        'sender_apartment',
 
         // receiver
         'receiver_name',
         'receiver_phone',
         'receiver_address',
         'receiver_email',
+        'receiver_building',
+        'receiver_floor',
+        'receiver_apartment',
 
         // shipment
         'delivery_type',

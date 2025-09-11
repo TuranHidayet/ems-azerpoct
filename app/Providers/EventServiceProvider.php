@@ -8,6 +8,9 @@ use App\Events\OrderStatusChanged;
 use App\Listeners\SendOrderStatusNotification;
 use App\Events\OrderCreated;
 use App\Listeners\SendOrderCreatedNotification;
+use App\Events\ExtraServiceDeleted;
+use App\Listeners\LogExtraServiceDeleted;
+
 
 class EventServiceProvider extends ServiceProvider
 {
@@ -22,8 +25,8 @@ class EventServiceProvider extends ServiceProvider
         ],
 
         OrderCreated::class => [
-        SendOrderCreatedNotification::class,
-    ],
+            SendOrderCreatedNotification::class,
+        ],
     ];
 
     /**

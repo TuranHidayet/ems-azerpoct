@@ -6,6 +6,8 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\OrderStatusController;
 use App\Http\Controllers\Api\DeliveryTypeController;
 use App\Http\Controllers\Api\PackageTypeController;
+use App\Http\Controllers\Api\PaymentMethodController;
+use App\Http\Controllers\Api\ExtraServiceController;
 
 
 
@@ -25,3 +27,8 @@ Route::apiResource('order-statuses', OrderStatusController::class);
 Route::apiResource('delivery-types', DeliveryTypeController::class);
 
 Route::apiResource('package-types', PackageTypeController::class);
+
+Route::apiResource('payment-methods', PaymentMethodController::class);
+
+Route::apiResource('extra-services', ExtraServiceController::class);
+

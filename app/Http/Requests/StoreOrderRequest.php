@@ -30,12 +30,18 @@ class StoreOrderRequest extends FormRequest
             'sender_phone' => 'required|string|max:50',
             'sender_address' => 'required|string|max:255',
             'sender_email' => 'nullable|email|max:255',
+            'sender_building' => 'nullable|string|max:50',
+            'sender_floor' => 'nullable|string|max:10',
+            'sender_apartment' => 'nullable|string|max:10',
 
             // receiver
             'receiver_name' => 'required|string|max:255',
             'receiver_phone' => 'required|string|max:50',
             'receiver_address' => 'required|string|max:255',
             'receiver_email' => 'nullable|email|max:255',
+            'receiver_building' => 'nullable|string|max:50',
+            'receiver_floor' => 'nullable|string|max:10',
+            'receiver_apartment' => 'nullable|string|max:10',
 
             // shipment
             'delivery_type' => 'required|in:urgent,same_day,scheduled',
