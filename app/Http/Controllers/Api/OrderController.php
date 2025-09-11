@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Http\Requests\StoreOrderRequest;
+use App\Http\Requests\UpdateOrderRequest;
 use Illuminate\Http\Request;
 use App\Events\OrderCreated;
 use App\Events\OrderStatusChanged;
@@ -27,40 +28,48 @@ class OrderController extends Controller
     {
         $data = $request->validated();
 
+        // Default status
         $status = OrderStatus::where('key', 'new')->firstOrFail();
         $data['status_id'] = $status->id;
 
+        // Source və created_by
         $data['source'] = $request->header('X-Order-Source') ?? 'mobile_app';
         $data['created_by'] = auth()->id();
 
+        // Order yaradılır
         $order = Order::create($data);
 
+        // Əlavə xidmətlər (pivot)
+        if ($request->has('extra_services')) {
+            $order->extraServices()->sync($request->extra_services);
+        }
+
+        // Event atılır
         event(new OrderCreated($order));
 
         info("Yeni sifariş yaradıldı: #{$order->id}, mənbə: {$order->source}");
 
         return response()->json([
             'message' => 'Sifariş uğurla yaradıldı',
-            'data' => $order->load('status'),
-        ]);
+            'data' => $order->load(['status', 'extraServices']),
+        ], 201);
     }
 
 
-    public function update(Request $request, $id)
+
+    public function update(UpdateOrderRequest $request, $id)
     {
         $order = Order::findOrFail($id);
 
-        $validated = $request->validate([
-            'status_id' => 'sometimes|exists:order_statuses,id',
-            'is_paid' => 'sometimes|boolean',
-            'price' => 'sometimes|numeric|min:0',
-            'instructions' => 'sometimes|string|max:500',
-            'extra_services' => 'sometimes|array',
-        ]);
+        $validated = $request->validated();
 
         $order->update($validated);
 
-        return response()->json($order->load('status'));
+        if ($request->has('extra_services')) {
+            $order->extraServices()->sync($request->extra_services);
+        }
+
+        return response()->json($order->load(['status', 'extraServices']));
     }
 
     public function updateStatus(Request $request, Order $order)

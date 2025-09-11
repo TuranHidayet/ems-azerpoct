@@ -10,7 +10,6 @@ class Order extends Model
 {
     protected $fillable = [
         'source',
-        'customer_type',
 
         // sender
         'sender_name',
@@ -66,4 +65,23 @@ class Order extends Model
         return $this->belongsTo(OrderStatus::class, 'status_id');
     }
 
+    public function deliveryType()
+    {
+        return $this->belongsTo(DeliveryType::class);
+    }
+
+    public function packageType()
+    {
+        return $this->belongsTo(PackageType::class);
+    }
+
+    public function paymentMethod()
+    {
+        return $this->belongsTo(PaymentMethod::class);
+    }
+
+    public function extraServices()
+    {
+        return $this->belongsToMany(ExtraService::class, 'order_extra_service');
+    }
 }
