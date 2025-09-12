@@ -9,7 +9,7 @@ use App\Models\OrderStatus;
 class Order extends Model
 {
     protected $fillable = [
-        'source',
+        'source_id',
 
         // sender
         'sender_name',
@@ -37,7 +37,6 @@ class Order extends Model
 
         // payment
         'payment_method',
-        'is_paid',
         'price',
 
         // extras
@@ -46,12 +45,21 @@ class Order extends Model
         'status_id',
 
         'created_by',
+
+        'qaime_number',
+        'delivery_date',
+        'delivery_time',
+        'received_by',
+        'delivery_note',
+        'courier_id',
+        'promo_code',
+        'invoice_image',
+        'sms_notification',
     ];
 
 
     protected $casts = [
         'extra_services' => 'array',
-        'is_paid' => 'boolean',
         'price' => 'decimal:2',
     ];
 
@@ -83,5 +91,10 @@ class Order extends Model
     public function extraServices()
     {
         return $this->belongsToMany(ExtraService::class, 'order_extra_service');
+    }
+
+    public function source()
+    {
+        return $this->belongsTo(OrderSource::class, 'source_id');
     }
 }

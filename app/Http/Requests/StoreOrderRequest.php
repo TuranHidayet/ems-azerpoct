@@ -22,7 +22,7 @@ class StoreOrderRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'source' => 'required|in:dashboard,mobile_app,api,excel',
+            'source_id' => 'sometimes|exists:order_sources,id',
 
             // sender
             'sender_name' => 'required|string|max:255',
@@ -50,7 +50,6 @@ class StoreOrderRequest extends FormRequest
 
             // payment
             'payment_method' => 'required|integer|exists:payment_methods,id',
-            'is_paid' => 'required|boolean',
             'price' => 'required|numeric|min:0',
 
             // extras
@@ -58,7 +57,17 @@ class StoreOrderRequest extends FormRequest
             'extra_services' => 'nullable|array',
 
             // status
-            'created_by' => 'nullable|integer|exists:users,id'
+            'created_by' => 'nullable|integer|exists:users,id',
+
+            'qaime_number' => 'nullable|string|max:255',
+            'delivery_date' => 'nullable|date',
+            'delivery_time' => 'nullable',
+            'received_by' => 'nullable|string|max:255',
+            'delivery_note' => 'nullable|string',
+            'courier_id' => 'nullable|integer|exists:users,id',
+            'promo_code' => 'nullable|string|max:50',
+            'invoice_image' => 'nullable|string|max:255',
+            'sms_notification' => 'nullable|boolean',
         ];
     }
 }

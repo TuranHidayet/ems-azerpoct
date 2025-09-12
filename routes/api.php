@@ -8,13 +8,17 @@ use App\Http\Controllers\Api\DeliveryTypeController;
 use App\Http\Controllers\Api\PackageTypeController;
 use App\Http\Controllers\Api\PaymentMethodController;
 use App\Http\Controllers\Api\ExtraServiceController;
+use App\Http\Controllers\Api\OrderSourceController;
 
 
 
 Route::apiResource('orders', OrderController::class);
 Route::middleware('auth:sanctum')->group(function () {
     Route::patch('orders/{order}/status', [OrderController::class, 'updateStatus']);
+   
 });
+
+ Route::put('orders/{id}/delivery', [OrderController::class, 'updateDelivery']);
 
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
@@ -31,4 +35,7 @@ Route::apiResource('package-types', PackageTypeController::class);
 Route::apiResource('payment-methods', PaymentMethodController::class);
 
 Route::apiResource('extra-services', ExtraServiceController::class);
+
+Route::apiResource('order-sources', OrderSourceController::class);
+
 

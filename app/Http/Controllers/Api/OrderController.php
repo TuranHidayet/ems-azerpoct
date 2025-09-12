@@ -10,6 +10,9 @@ use Illuminate\Http\Request;
 use App\Events\OrderCreated;
 use App\Events\OrderStatusChanged;
 use App\Models\OrderStatus;
+use App\Models\OrderSource;
+use App\Http\Requests\UpdateDeliveryRequest;
+
 
 class OrderController extends Controller
 {
@@ -32,9 +35,25 @@ class OrderController extends Controller
         $status = OrderStatus::where('key', 'new')->firstOrFail();
         $data['status_id'] = $status->id;
 
-        // Source və created_by
-        $data['source'] = $request->header('X-Order-Source') ?? 'mobile_app';
+        // Source avtomatik təyini
+        if (request()->routeIs('admin.*')) {
+            $sourceName = 'dashboard';
+        } elseif ($request->isFromExcel ?? false) {
+            $sourceName = 'excel';
+        } elseif ($request->isFromApi ?? false) {
+            $sourceName = 'api';
+        } else {
+            $sourceName = 'mobile_app';
+        }
+
+        $sourceId = OrderSource::where('name', $sourceName)->value('id');
+        $data['source_id'] = $sourceId;
+
+        // Kim yaradıb (auth varsa)
         $data['created_by'] = auth()->id();
+
+        // Yeni nullable sahələr artıq migrations-da əlavə olunub
+        // Onlar requestdə olmasa null olacaq
 
         // Order yaradılır
         $order = Order::create($data);
@@ -47,11 +66,12 @@ class OrderController extends Controller
         // Event atılır
         event(new OrderCreated($order));
 
-        info("Yeni sifariş yaradıldı: #{$order->id}, mənbə: {$order->source}");
+        // Log
+        info("Yeni sifariş yaradıldı: #{$order->id}, mənbə: {$order->source->name}");
 
         return response()->json([
             'message' => 'Sifariş uğurla yaradıldı',
-            'data' => $order->load(['status', 'extraServices']),
+            'data' => $order->load(['status', 'source', 'extraServices']),
         ], 201);
     }
 
@@ -71,6 +91,29 @@ class OrderController extends Controller
 
         return response()->json($order->load(['status', 'extraServices']));
     }
+
+    public function updateDelivery(UpdateDeliveryRequest $request, $id)
+    {
+        $order = Order::findOrFail($id);
+
+        $validated = $request->validated();
+
+        // Əgər invoice_image faylı göndərilibsə
+        if ($request->hasFile('invoice_image')) {
+            $path = $request->file('invoice_image')->store('invoices', 'public');
+            $validated['invoice_image'] = $path;
+        }
+
+        $order->update($validated);
+
+        info("Sifariş #{$order->id} çatdırılma məlumatları yeniləndi", $validated);
+
+        return response()->json([
+            'message' => 'Çatdırılma məlumatları uğurla yeniləndi',
+            'data' => $order->fresh(),
+        ]);
+    }
+
 
     public function updateStatus(Request $request, Order $order)
     {
