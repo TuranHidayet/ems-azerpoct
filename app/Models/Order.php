@@ -97,4 +97,9 @@ class Order extends Model
     {
         return $this->belongsTo(OrderSource::class, 'source_id');
     }
+
+    public function courier()
+    {
+        return $this->belongsTo(User::class, 'courier_id');
+    }
 }

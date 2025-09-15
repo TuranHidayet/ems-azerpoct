@@ -26,7 +26,7 @@ class RegisterUserRequest extends FormRequest
             'email' => 'required|email|unique:users,email',
             'phone' => 'nullable|string|max:20',
             'password' => 'required|string|min:6|confirmed',
-            'role' => 'nullable|in:admin,operator,customer,courier'
+            'role_id' => 'nullable|exists:roles,id',
         ];
     }
 }

@@ -21,7 +21,7 @@ class UpdateDeliveryRequest extends FormRequest
             'delivery_note' => 'sometimes|nullable|string',
             'courier_id' => 'sometimes|nullable|integer|exists:users,id',
             'promo_code' => 'sometimes|nullable|string|max:50',
-            'invoice_image' => 'sometimes|nullable|file|mimes:jpg,jpeg,png,pdf|max:2048',
+            'invoice_image' => 'sometimes|nullable|string',
             'sms_notification' => 'sometimes|nullable|boolean',
             'status_id' => 'sometimes|nullable|exists:order_statuses,id',
         ];

@@ -16,14 +16,19 @@ class AuthController extends Controller
     {
         $data = $request->validated();
         $data['password'] = Hash::make($data['password']);
+
         $user = User::create($data);
 
-        Log::info("User registered", ['user_id' => $user->id, 'email' => $user->email]);
+        if (isset($data['role_id'])) {
+            $user->roles()->sync([$data['role_id']]);
+        }
+
+        Log::info("İstifadəçi qeydiyyatdan keçdi", ['user_id' => $user->id, 'email' => $user->email, 'role_id' => $data['role_id'] ?? null]);
 
         return response()->json([
-            'message' => 'Qeydiyyat uğurla tamamlandı',
             'status' => 'success',
-            'data' => $user
+            'message' => 'Qeydiyyat uğurla tamamlandı',
+            'data' => $user->load('roles')
         ], 201);
     }
 

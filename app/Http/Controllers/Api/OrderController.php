@@ -12,6 +12,7 @@ use App\Events\OrderStatusChanged;
 use App\Models\OrderStatus;
 use App\Models\OrderSource;
 use App\Http\Requests\UpdateDeliveryRequest;
+use Illuminate\Support\Facades\Storage;
 
 
 class OrderController extends Controller
@@ -98,10 +99,20 @@ class OrderController extends Controller
 
         $validated = $request->validated();
 
-        // Əgər invoice_image faylı göndərilibsə
-        if ($request->hasFile('invoice_image')) {
-            $path = $request->file('invoice_image')->store('invoices', 'public');
-            $validated['invoice_image'] = $path;
+        if (!empty($validated['invoice_image'])) {
+            $imageData = $validated['invoice_image'];
+
+            // Base64-dən decode
+            $image = base64_decode($imageData);
+
+            // Fayl adı
+            $fileName = 'invoice_' . time() . '.png';
+
+            // Yadda saxla
+            Storage::disk('public')->put('invoices/' . $fileName, $image);
+
+            // DB üçün yol
+            $validated['invoice_image'] = 'invoices/' . $fileName;
         }
 
         $order->update($validated);
