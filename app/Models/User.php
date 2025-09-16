@@ -4,9 +4,10 @@ namespace App\Models;
 
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Laravel\Sanctum\HasApiTokens;
 
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
     use HasApiTokens, Notifiable;
 
@@ -15,16 +16,16 @@ class User extends Authenticatable
         'email',
         'phone',
         'password',
-        'role_id'
     ];
 
     protected $hidden = [
         'password',
-        'remember_token'
+        'remember_token',
     ];
 
     protected $casts = [
         'email_verified_at' => 'datetime',
+        'phone_verified_at' => 'datetime',
     ];
 
     public function roles()
@@ -34,6 +35,11 @@ class User extends Authenticatable
 
     public function hasRole($role)
     {
-        return $this->role === $role;
+        return $this->roles->pluck('name')->contains($role);
+    }
+
+    public function otps()
+    {
+        return $this->hasMany(UserOtp::class);
     }
 }
