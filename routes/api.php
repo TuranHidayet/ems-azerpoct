@@ -11,7 +11,8 @@ use App\Http\Controllers\Api\{
     ExtraServiceController,
     OrderSourceController,
     RoleController,
-    UserController
+    UserController,
+    PermissionController
 };
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
@@ -45,6 +46,8 @@ Route::middleware('auth:sanctum')->group(function () {
             'message' => 'Email təsdiqi yenidən göndərildi'
         ]);
     })->name('verification.send');
+
+    Route::apiResource('permissions', PermissionController::class);
 
     // Orders routes
     Route::apiResource('orders', OrderController::class);
