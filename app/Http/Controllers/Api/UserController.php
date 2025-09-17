@@ -71,28 +71,55 @@ class UserController extends Controller
         ]);
     }
 
-    public function assignRole(Request $request, $id)
+    public function assignRole(Request $request, $userId)
     {
         $request->validate([
-            'role_id' => 'required|integer|exists:roles,id',
+            'roles' => 'required|array',
+            'roles.*' => 'exists:roles,id',
         ]);
 
-        $user = User::findOrFail($id);
+        $user = User::findOrFail($userId);
 
-        $user->roles()->syncWithoutDetaching([$request->role_id]);
+        $user->roles()->syncWithoutDetaching($request->roles);
 
-        $user->role_id = $request->role_id;
-        $user->save();
+        foreach ($request->roles as $roleId) {
+            $role = \App\Models\Role::find($roleId);
+            if ($role->name === 'courier') {
+                \App\Models\CourierProfile::firstOrCreate(['user_id' => $user->id]);
+            }
+            if ($role->name === 'customer') {
+                \App\Models\CustomerProfile::firstOrCreate(['user_id' => $user->id]);
+            }
+            if ($role->name === 'manager') {
+                \App\Models\ManagerProfile::firstOrCreate(['user_id' => $user->id]);
+            }
+        }
 
-        Log::info("İstifadəçiyə rol təyin olundu", [
-            'user_id' => $user->id,
-            'role_id' => $request->role_id
-        ]);
+        $user->refresh();
 
         return response()->json([
-            'status' => 'success',
-            'message' => 'Rol uğurla təyin edildi',
-            'data' => $user->load('roles')
+            'message' => 'Roles assigned successfully',
+            'roles' => $user->roles,
+            'profile' => [
+                'courier' => $user->courierProfile,
+                'customer' => $user->customerProfile,
+                'manager' => $user->managerProfile,
+            ]
+        ]);
+    }
+
+    public function profile(Request $request)
+    {
+        $user = $request->user();
+
+        return response()->json([
+            'user' => $user,
+            'roles' => $user->roles->pluck('name'),
+            'profile' => [
+                'courier' => $user->courierProfile,
+                'customer' => $user->customerProfile,
+                'manager' => $user->managerProfile,
+            ]
         ]);
     }
 }

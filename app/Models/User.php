@@ -52,4 +52,19 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->hasMany(UserOtp::class);
     }
+
+    public function courierProfile()
+    {
+        return $this->hasOne(CourierProfile::class);
+    }
+
+    public function customerProfile()
+    {
+        return $this->hasOne(CustomerProfile::class);
+    }
+
+    public function managerProfile()
+    {
+        return $this->hasOne(ManagerProfile::class);
+    }
 }

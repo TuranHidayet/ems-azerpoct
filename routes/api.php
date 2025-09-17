@@ -57,6 +57,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Users routes
     Route::apiResource('users', UserController::class);
     Route::post('users/{id}/assign-role', [UserController::class, 'assignRole']);
+    Route::get('/profile', [UserController::class, 'profile']);
 
     // Other resources
     Route::apiResource('order-statuses', OrderStatusController::class);
