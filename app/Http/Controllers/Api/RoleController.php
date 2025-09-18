@@ -27,22 +27,27 @@ class RoleController extends Controller
     {
         $request->validate([
             'name' => 'required|string|max:255|unique:roles,name',
+            'permissions' => 'nullable|array',
+            'permissions.*' => 'exists:permissions,id',
         ]);
 
         $role = Role::create(['name' => $request->name]);
 
+        if ($request->has('permissions')) {
+            $role->permissions()->sync($request->permissions);
+        }
+
         return response()->json([
             'status' => 'success',
             'message' => 'Role uğurla yaradıldı',
-            'data' => $role,
+            'data' => $role->load('permissions'),
         ], 201);
     }
 
+
     public function show($id)
     {
-        $role = Role::findOrFail($id);
-
-        info("Role məlumatı göstərildi: #{$role->id}");
+        $role = Role::with('permissions')->findOrFail($id);
 
         return response()->json([
             "status" => "success",
@@ -56,17 +61,26 @@ class RoleController extends Controller
         $role = Role::findOrFail($id);
 
         $request->validate([
-            'name' => 'required|string|max:255|unique:roles,name,' . $role->id,
+            'name' => 'nullable|string|max:255|unique:roles,name,' . $role->id,
+            'permissions' => 'nullable|array',
+            'permissions.*' => 'exists:permissions,id',
         ]);
 
-        $role->update(['name' => $request->name]);
+        if ($request->filled('name')) {
+            $role->update(['name' => $request->name]);
+        }
+
+        if ($request->has('permissions')) {
+            $role->permissions()->sync($request->permissions);
+        }
 
         return response()->json([
             'status' => 'success',
             'message' => 'Role uğurla yeniləndi',
-            'data' => $role
+            'data' => $role->load('permissions'),
         ]);
     }
+
 
     public function destroy($id)
     {
