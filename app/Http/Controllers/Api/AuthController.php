@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use App\Http\Requests\RegisterUserRequest;
 use App\Http\Requests\LoginUserRequest;
 use App\Models\User;
+use App\Models\Profile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -25,16 +26,26 @@ class AuthController extends Controller
         $user = User::create($data);
 
         if (isset($data['role_id'])) {
-            $user->roles()->sync([$data['role_id']]);
+            $user->update(['role_id' => $data['role_id']]);
         }
 
-        // Email təsdiqi göndər
+        Profile::create([
+            'user_id' => $user->id,
+            'fullname' => $user->name,
+            'role_id' => $user->role_id ?? null,
+        ]);
+
         event(new Registered($user));
+
+        Log::info("Yeni istifadəçi qeydiyyatdan keçdi: user_id={$user->id}");
 
         return response()->json([
             'status' => 'success',
             'message' => 'Qeydiyyat tamamlandı. Email təsdiqi göndərildi.',
-            'data' => $user
+            'data' => [
+                'user' => $user,
+                'profile' => $user->profile
+            ]
         ], 201);
     }
 
@@ -59,8 +70,13 @@ class AuthController extends Controller
         ]);
 
         if ($request->role_id) {
-            $user->roles()->sync([$request->role_id]);
+            $user->update(['role_id' => $request->role_id]);
         }
+
+        Profile::create([
+            'user_id' => $user->id,
+            'data' => json_encode([]),
+        ]);
 
         $otpCode = rand(100000, 999999);
         $expiresAt = Carbon::now()->addMinutes(5);
@@ -78,12 +94,13 @@ class AuthController extends Controller
         ]);
     }
 
+    // Login
     public function login(LoginUserRequest $request)
     {
         $credentials = $request->validated();
 
         if (!Auth::attempt($credentials)) {
-            Log::warning("Failed login attempt", ['email' => $credentials['email']]);
+            Log::warning("Giriş uğursuz oldu", ['email' => $credentials['email']]);
             return response()->json([
                 'message' => 'Email və ya şifrə yanlışdır',
                 'status' => 'error'
@@ -93,24 +110,26 @@ class AuthController extends Controller
         $user = Auth::user();
         $token = $user->createToken('api-token')->plainTextToken;
 
-        Log::info("User login", ['user_id' => $user->id, 'email' => $user->email]);
+        Log::info("İstifadəçi login oldu", ['user_id' => $user->id, 'email' => $user->email]);
 
         return response()->json([
             'message' => 'Giriş uğurla tamamlandı',
             'status' => 'success',
             'data' => [
                 'user' => $user,
+                'profile' => $user->profile,
                 'token' => $token
             ]
         ]);
     }
 
+    // Logout
     public function logout()
     {
         $user = Auth::user();
         $user->currentAccessToken()->delete();
 
-        Log::info("User logout", ['user_id' => $user->id, 'email' => $user->email]);
+        Log::info("İstifadəçi logout oldu", ['user_id' => $user->id, 'email' => $user->email]);
 
         return response()->json([
             'message' => 'Çıxış uğurla tamamlandı',
@@ -118,6 +137,7 @@ class AuthController extends Controller
         ]);
     }
 
+    // OTP göndərmək
     public function sendOtp(Request $request)
     {
         $request->validate([
@@ -126,7 +146,7 @@ class AuthController extends Controller
 
         $user = User::firstOrCreate(
             ['phone' => $request->phone],
-            ['name' => 'User'] 
+            ['name' => 'User']
         );
 
         $otpCode = rand(100000, 999999);
@@ -146,6 +166,7 @@ class AuthController extends Controller
         ]);
     }
 
+    // OTP təsdiqləmək və login
     public function verifyOtp(Request $request)
     {
         $request->validate([
@@ -188,6 +209,7 @@ class AuthController extends Controller
             'message' => 'OTP təsdiqləndi, login uğurlu oldu',
             'data' => [
                 'user' => $user,
+                'profile' => $user->profile,
                 'token' => $token,
             ]
         ]);

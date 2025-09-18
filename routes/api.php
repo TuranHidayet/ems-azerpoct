@@ -12,7 +12,8 @@ use App\Http\Controllers\Api\{
     OrderSourceController,
     RoleController,
     UserController,
-    PermissionController
+    PermissionController,
+    ProfileController
 };
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
@@ -47,17 +48,19 @@ Route::middleware('auth:sanctum')->group(function () {
         ]);
     })->name('verification.send');
 
+    Route::apiResource('profiles', ProfileController::class);
+    Route::get('profile/me', [ProfileController::class, 'myProfile']);
+
     Route::apiResource('permissions', PermissionController::class);
 
     // Orders routes
     Route::apiResource('orders', OrderController::class);
     Route::patch('orders/{order}/status', [OrderController::class, 'updateStatus']);
-    Route::put('orders/{order}/delivery', [OrderController::class, 'updateDelivery']);
+    Route::put('orders/{id}/delivery', [OrderController::class, 'updateDelivery']);
 
     // Users routes
     Route::apiResource('users', UserController::class);
     Route::post('users/{id}/assign-role', [UserController::class, 'assignRole']);
-    Route::get('/profile', [UserController::class, 'profile']);
 
     // Other resources
     Route::apiResource('order-statuses', OrderStatusController::class);

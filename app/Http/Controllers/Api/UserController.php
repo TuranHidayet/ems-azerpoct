@@ -4,6 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateUserRequest;
+use App\Models\CourierProfile;
+use App\Models\CustomerProfile;
+use App\Models\ManagerProfile;
+use App\Models\Role;
 use Illuminate\Http\Request;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
@@ -13,7 +17,7 @@ class UserController extends Controller
 {
     public function index()
     {
-        $users = User::with('roles')->get();
+        $users = User::with('role')->get();
 
         return response()->json([
             'status' => 'success',
@@ -24,7 +28,7 @@ class UserController extends Controller
 
     public function show($id)
     {
-        $user = User::with('roles')->findOrFail($id);
+        $user = User::with('role')->findOrFail($id);
 
         Log::info("User məlumatları göstərildi: #{$user->id}, email: {$user->email}");
 
@@ -59,8 +63,7 @@ class UserController extends Controller
     {
         $user = User::findOrFail($id);
 
-        $user->roles()->detach();
-
+        // Pivot artıq yoxdur, detach lazım deyil
         $user->delete();
 
         Log::info("İstifadəçi silindi: #{$user->id}, email: {$user->email}");
@@ -74,52 +77,18 @@ class UserController extends Controller
     public function assignRole(Request $request, $userId)
     {
         $request->validate([
-            'roles' => 'required|array',
-            'roles.*' => 'exists:roles,id',
+            'role_id' => 'required|exists:roles,id',
         ]);
 
         $user = User::findOrFail($userId);
 
-        $user->roles()->syncWithoutDetaching($request->roles);
+        $user->update(['role_id' => $request->role_id]);
 
-        foreach ($request->roles as $roleId) {
-            $role = \App\Models\Role::find($roleId);
-            if ($role->name === 'courier') {
-                \App\Models\CourierProfile::firstOrCreate(['user_id' => $user->id]);
-            }
-            if ($role->name === 'customer') {
-                \App\Models\CustomerProfile::firstOrCreate(['user_id' => $user->id]);
-            }
-            if ($role->name === 'manager') {
-                \App\Models\ManagerProfile::firstOrCreate(['user_id' => $user->id]);
-            }
-        }
-
-        $user->refresh();
+        $role = Role::findOrFail($request->role_id);
 
         return response()->json([
-            'message' => 'Roles assigned successfully',
-            'roles' => $user->roles,
-            'profile' => [
-                'courier' => $user->courierProfile,
-                'customer' => $user->customerProfile,
-                'manager' => $user->managerProfile,
-            ]
-        ]);
-    }
-
-    public function profile(Request $request)
-    {
-        $user = $request->user();
-
-        return response()->json([
-            'user' => $user,
-            'roles' => $user->roles->pluck('name'),
-            'profile' => [
-                'courier' => $user->courierProfile,
-                'customer' => $user->customerProfile,
-                'manager' => $user->managerProfile,
-            ]
+            'message' => 'Rol uğurla təyin edildi',
+            'role' => $role
         ]);
     }
 }

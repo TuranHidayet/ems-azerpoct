@@ -9,7 +9,7 @@ use App\Models\Role;
 class RoleController extends Controller
 {
 
-     public function index()
+    public function index()
     {
         $roles = Role::all();
 
@@ -29,11 +29,7 @@ class RoleController extends Controller
             'name' => 'required|string|max:255|unique:roles,name',
         ]);
 
-        $role = Role::create([
-            'name' => $request->name,
-        ]);
-
-        info("Yeni role yaradıldı: #{$role->id}, adı: {$role->name}");
+        $role = Role::create(['name' => $request->name]);
 
         return response()->json([
             'status' => 'success',
@@ -42,15 +38,15 @@ class RoleController extends Controller
         ], 201);
     }
 
-     public function show($id)
+    public function show($id)
     {
         $role = Role::findOrFail($id);
 
         info("Role məlumatı göstərildi: #{$role->id}");
 
         return response()->json([
-            "status"=> "success",
-            "message"=> "Role məlumatı uğurla göstərildi",
+            "status" => "success",
+            "message" => "Role məlumatı uğurla göstərildi",
             'data' => $role
         ]);
     }
@@ -63,11 +59,7 @@ class RoleController extends Controller
             'name' => 'required|string|max:255|unique:roles,name,' . $role->id,
         ]);
 
-        $role->update([
-            'name' => $request->name
-        ]);
-
-        info("Role yeniləndi: #{$role->id}, yeni adı: {$role->name}");
+        $role->update(['name' => $request->name]);
 
         return response()->json([
             'status' => 'success',

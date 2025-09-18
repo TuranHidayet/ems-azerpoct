@@ -16,6 +16,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'email',
         'phone',
         'password',
+        'role_id',
     ];
 
     protected $hidden = [
@@ -28,9 +29,9 @@ class User extends Authenticatable implements MustVerifyEmail
         'phone_verified_at' => 'datetime',
     ];
 
-    public function roles()
+    public function role()
     {
-        return $this->belongsToMany(Role::class, 'role_user');
+        return $this->belongsTo(Role::class);
     }
 
     public function hasPermission($permission)
@@ -53,18 +54,8 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(UserOtp::class);
     }
 
-    public function courierProfile()
+    public function profile()
     {
-        return $this->hasOne(CourierProfile::class);
-    }
-
-    public function customerProfile()
-    {
-        return $this->hasOne(CustomerProfile::class);
-    }
-
-    public function managerProfile()
-    {
-        return $this->hasOne(ManagerProfile::class);
+        return $this->hasOne(Profile::class);
     }
 }
