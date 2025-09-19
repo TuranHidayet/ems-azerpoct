@@ -13,7 +13,9 @@ use App\Http\Controllers\Api\{
     RoleController,
     UserController,
     PermissionController,
-    ProfileController
+    ProfileController,
+    InvoiceController,
+    InvoiceItemController
 };
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
@@ -70,4 +72,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('extra-services', ExtraServiceController::class);
     Route::apiResource('order-sources', OrderSourceController::class);
     Route::apiResource('roles', RoleController::class);
+    Route::apiResource('invoices', InvoiceController::class);
+    Route::apiResource('invoice-items', InvoiceItemController::class);
 });

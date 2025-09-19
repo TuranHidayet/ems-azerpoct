@@ -22,7 +22,6 @@ class RoleController extends Controller
         ]);
     }
 
-
     public function store(Request $request)
     {
         $request->validate([
@@ -43,7 +42,6 @@ class RoleController extends Controller
             'data' => $role->load('permissions'),
         ], 201);
     }
-
 
     public function show($id)
     {
@@ -80,7 +78,6 @@ class RoleController extends Controller
             'data' => $role->load('permissions'),
         ]);
     }
-
 
     public function destroy($id)
     {
