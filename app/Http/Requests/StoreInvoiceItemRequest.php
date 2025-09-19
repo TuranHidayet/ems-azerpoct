@@ -18,7 +18,6 @@ class StoreInvoiceItemRequest extends FormRequest
             'product_name' => 'required|string|max:255',
             'price' => 'required|numeric|min:0',
             'quantity' => 'required|integer|min:1',
-            'total' => 'required|numeric|min:0',
         ];
     }
 
@@ -30,7 +29,6 @@ class StoreInvoiceItemRequest extends FormRequest
             'product_name.required' => 'Məhsul adı boş buraxılmamalıdır.',
             'price.required' => 'Qiymət daxil edilməlidir.',
             'quantity.required' => 'Miqdar daxil edilməlidir.',
-            'total.required' => 'Ümumi məbləğ hesablanmalıdır.',
         ];
     }
 }

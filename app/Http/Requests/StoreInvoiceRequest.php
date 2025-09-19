@@ -15,8 +15,6 @@ class StoreInvoiceRequest extends FormRequest
     {
         return [
             'order_id' => 'required|exists:orders,id',
-            'invoice_number' => 'required|string|unique:invoices,invoice_number',
-            'barcode' => 'required|string|unique:invoices,barcode',
         ];
     }
 
@@ -25,10 +23,6 @@ class StoreInvoiceRequest extends FormRequest
         return [
             'order_id.required' => 'Sifariş ID-si seçilməlidir.',
             'order_id.exists' => 'Bu ID-yə uyğun sifariş mövcud deyil.',
-            'invoice_number.required' => 'Qaimə nömrəsi boş buraxılmamalıdır.',
-            'invoice_number.unique' => 'Bu qaimə nömrəsi artıq mövcuddur.',
-            'barcode.required' => 'Barkod boş buraxılmamalıdır.',
-            'barcode.unique' => 'Bu barkod artıq mövcuddur.',
         ];
     }
 }

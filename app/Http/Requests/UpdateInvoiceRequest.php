@@ -13,7 +13,7 @@ class UpdateInvoiceRequest extends FormRequest
 
     public function rules(): array
     {
-        $invoiceId = $this->route('invoice'); 
+        $invoiceId = $this->route('invoice');
 
         return [
             'order_id' => 'sometimes|exists:orders,id',

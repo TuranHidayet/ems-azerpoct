@@ -25,13 +25,17 @@ class InvoiceItemController extends Controller
     public function store(StoreInvoiceItemRequest $request)
     {
         try {
-            $item = InvoiceItem::create($request->validated());
+            $data = $request->validated();
+            $data['total'] = $data['price'] * $data['quantity'];
+
+            $item = InvoiceItem::create($data);
+
             Log::info('Yeni qaimə məhsulu əlavə olundu: ' . $item->product_name);
 
             return response()->json([
                 'status' => true,
                 'message' => 'Qaimə məhsulu uğurla əlavə edildi.',
-                'data' => $item->load('invoice.order'),
+                'data' => $item->load('invoice'),
             ], 201);
         } catch (\Exception $e) {
             Log::error('Qaimə məhsulu əlavə olunarkən xəta: ' . $e->getMessage());
@@ -43,6 +47,7 @@ class InvoiceItemController extends Controller
             ], 500);
         }
     }
+
 
     // Müəyyən item-i göstər
     public function show($id)

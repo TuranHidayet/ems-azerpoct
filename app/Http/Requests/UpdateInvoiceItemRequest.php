@@ -18,7 +18,6 @@ class UpdateInvoiceItemRequest extends FormRequest
             'product_name' => 'sometimes|string|max:255',
             'price' => 'sometimes|numeric|min:0',
             'quantity' => 'sometimes|integer|min:1',
-            'total' => 'sometimes|numeric|min:0',
         ];
     }
 
@@ -29,7 +28,6 @@ class UpdateInvoiceItemRequest extends FormRequest
             'product_name.string' => 'Məhsul adı düzgün formatda olmalıdır.',
             'price.numeric' => 'Qiymət rəqəm olmalıdır.',
             'quantity.integer' => 'Miqdar tam ədəd olmalıdır.',
-            'total.numeric' => 'Ümumi məbləğ rəqəm olmalıdır.',
         ];
     }
 }

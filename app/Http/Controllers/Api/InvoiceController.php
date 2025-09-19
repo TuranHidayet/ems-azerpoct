@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreInvoiceRequest;
 use App\Http\Requests\UpdateInvoiceRequest;
 use App\Models\Invoice;
+use App\Models\Order;
 use Illuminate\Support\Facades\Log;
 
 class InvoiceController extends Controller
@@ -25,11 +26,27 @@ class InvoiceController extends Controller
     public function store(StoreInvoiceRequest $request)
     {
         try {
-            $invoice = Invoice::create($request->validated());
+            $order = Order::findOrFail($request->order_id);
+
+            $date = date('Ymd');
+            $lastInvoice = Invoice::whereDate('created_at', now()->toDateString())->latest('id')->first();
+            $nextNumber = $lastInvoice ? $lastInvoice->id + 1 : 1;
+            $invoiceNumber = 'EMS-' . $date . '-' . str_pad($nextNumber, 4, '0', STR_PAD_LEFT);
+
+            do {
+                $barcode = str_pad(rand(0, 999999999999), 12, '0', STR_PAD_LEFT);
+            } while (Invoice::where('barcode', $barcode)->exists());
+
+            $invoice = Invoice::create([
+                'order_id' => $order->id,
+                'invoice_number' => $invoiceNumber,
+                'barcode' => $barcode,
+            ]);
+
             Log::info('Yeni qaimə yaradıldı: ' . $invoice->invoice_number);
 
             return response()->json([
-                'status' => true,
+                'status' => 'success',
                 'message' => 'Qaimə uğurla yaradıldı.',
                 'data' => $invoice->load('order', 'items'),
             ], 201);
