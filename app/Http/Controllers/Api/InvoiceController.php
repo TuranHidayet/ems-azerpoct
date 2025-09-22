@@ -33,6 +33,7 @@ class InvoiceController extends Controller
             $nextNumber = $lastInvoice ? $lastInvoice->id + 1 : 1;
             $invoiceNumber = 'EMS-' . $date . '-' . str_pad($nextNumber, 4, '0', STR_PAD_LEFT);
 
+            // Unikal barkod yaradılması
             do {
                 $barcode = str_pad(rand(0, 999999999999), 12, '0', STR_PAD_LEFT);
             } while (Invoice::where('barcode', $barcode)->exists());
@@ -41,6 +42,7 @@ class InvoiceController extends Controller
                 'order_id' => $order->id,
                 'invoice_number' => $invoiceNumber,
                 'barcode' => $barcode,
+                'is_processed' => false,
             ]);
 
             Log::info('Yeni qaimə yaradıldı: ' . $invoice->invoice_number);
@@ -95,7 +97,19 @@ class InvoiceController extends Controller
         }
 
         try {
-            $invoice->update($request->validated());
+            $data = $request->validated();
+
+            // Əgər işlənmiş kimi göndərilirsə → vaxt set olunsun
+            if (isset($data['is_processed'])) {
+                if ($data['is_processed']) {
+                    $data['processed_at'] = now();
+                } else {
+                    $data['processed_at'] = null;
+                }
+            }
+
+            $invoice->update($data);
+
             Log::info('Qaimə redaktə olundu: ' . $invoice->invoice_number);
 
             return response()->json([
@@ -112,6 +126,29 @@ class InvoiceController extends Controller
                 'data' => null,
             ], 500);
         }
+    }
+
+    // Qaiməni işlənmiş kimi qeyd et (əlavə metod)
+    public function markAsProcessed($id)
+    {
+        $invoice = Invoice::find($id);
+
+        if (!$invoice) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Qaimə tapılmadı.',
+                'data' => null,
+            ], 404);
+        }
+
+        $invoice->markAsProcessed();
+        Log::info('Qaimə işlənmiş kimi qeyd olundu: ' . $invoice->invoice_number);
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Qaimə işlənmiş kimi uğurla qeyd edildi.',
+            'data' => $invoice->load('order', 'items'),
+        ]);
     }
 
     // Qaiməni sil

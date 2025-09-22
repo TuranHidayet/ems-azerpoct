@@ -73,5 +73,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('order-sources', OrderSourceController::class);
     Route::apiResource('roles', RoleController::class);
     Route::apiResource('invoices', InvoiceController::class);
+    Route::patch('invoices/{invoice}/mark-as-processed', [InvoiceController::class, 'markAsProcessed']);
     Route::apiResource('invoice-items', InvoiceItemController::class);
 });

@@ -6,103 +6,152 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Http\Requests\StoreOrderRequest;
 use App\Http\Requests\UpdateOrderRequest;
-use Illuminate\Http\Request;
-use App\Events\OrderCreated;
-use App\Events\OrderStatusChanged;
+use App\Http\Requests\UpdateDeliveryRequest;
 use App\Models\OrderStatus;
 use App\Models\OrderSource;
-use App\Http\Requests\UpdateDeliveryRequest;
 use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
-
+use Illuminate\Support\Str;
+use App\Events\OrderCreated;
+use App\Events\OrderStatusChanged;
 
 class OrderController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        return response()->json(Order::with('status')->latest()->get());
+        $perPage = $request->get('per_page', 20);
+        $orders = Order::with(['status', 'source', 'extraServices'])->latest()->paginate($perPage);
+
+        Log::info('Bütün sifarişlər çağırıldı (pagination: ' . $perPage . ')');
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Sifarişlərin siyahısı',
+            'data' => $orders
+        ]);
     }
 
     public function show($id)
     {
-        $order = Order::with('status')->findOrFail($id);
-        return response()->json($order);
+        $order = Order::with(['status', 'source', 'extraServices'])->find($id);
+
+        if (!$order) {
+            Log::warning("Sifariş tapılmadı: #{$id}");
+            return response()->json([
+                'status' => false,
+                'message' => 'Sifariş tapılmadı',
+                'data' => null
+            ], 404);
+        }
+
+        Log::info("Sifariş göstərildi: #{$id}");
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Sifariş məlumatları',
+            'data' => $order
+        ]);
     }
 
     public function store(StoreOrderRequest $request)
     {
         $data = $request->validated();
 
-        // Default status
+        if ($request->filled('user_code')) {
+            $user = User::where('user_code', $request->user_code)->firstOrFail();
+        } else {
+            $user = User::firstOrCreate(
+                ['email' => $data['sender_email']],
+                [
+                    'name' => $data['sender_name'],
+                    'phone' => $data['sender_phone'],
+                    'password' => bcrypt(Str::random(10)), 
+                    'role_id' => 3, 
+                ]
+            );
+        }
+
+        $data['user_id'] = $user->id;
+
         $status = OrderStatus::where('key', 'new')->firstOrFail();
         $data['status_id'] = $status->id;
 
-        // Source avtomatik təyini
-        if (request()->routeIs('admin.*')) {
-            $sourceName = 'dashboard';
-        } elseif ($request->isFromExcel ?? false) {
-            $sourceName = 'excel';
-        } elseif ($request->isFromApi ?? false) {
-            $sourceName = 'api';
-        } else {
-            $sourceName = 'mobile_app';
-        }
+        $sourceName = match (true) {
+            request()->routeIs('admin.*') => 'dashboard',
+            $request->isFromExcel ?? false => 'excel',
+            $request->isFromApi ?? false => 'api',
+            default => 'mobile_app'
+        };
 
-        $sourceId = OrderSource::where('name', $sourceName)->value('id');
-        $data['source_id'] = $sourceId;
-
-        // Kim yaradıb (auth varsa)
+        $data['source_id'] = OrderSource::where('name', $sourceName)->value('id');
         $data['created_by'] = auth()->id();
 
-        // Yeni nullable sahələr artıq migrations-da əlavə olunub
-        // Onlar requestdə olmasa null olacaq
-
-        // Order yaradılır
         $order = Order::create($data);
 
-        // Əlavə xidmətlər (pivot)
         if ($request->has('extra_services')) {
             $order->extraServices()->sync($request->extra_services);
         }
 
-        // Event atılır
         event(new OrderCreated($order));
 
-        // Log
-        info("Yeni sifariş yaradıldı: #{$order->id}, mənbə: {$order->source->name}");
-
         return response()->json([
+            'status' => true,
             'message' => 'Sifariş uğurla yaradıldı',
-            'data' => $order->load(['status', 'source', 'extraServices']),
+            'data' => [
+                'order' => $order->load(['status', 'source', 'extraServices']),
+                'user_code' => $user->user_code,
+            ]
         ], 201);
     }
 
-
-
     public function update(UpdateOrderRequest $request, $id)
     {
-        $order = Order::findOrFail($id);
+        $order = Order::find($id);
+
+        if (!$order) {
+            Log::warning("Sifariş tapılmadı (update): #{$id}");
+            return response()->json([
+                'status' => false,
+                'message' => 'Sifariş tapılmadı',
+                'data' => null
+            ], 404);
+        }
 
         $validated = $request->validated();
-
         $order->update($validated);
 
         if ($request->has('extra_services')) {
             $order->extraServices()->sync($request->extra_services);
         }
 
-        return response()->json($order->load(['status', 'extraServices']));
+        Log::info("Sifariş yeniləndi: #{$id}");
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Sifariş uğurla yeniləndi',
+            'data' => $order->load(['status', 'extraServices'])
+        ]);
     }
 
     public function updateDelivery(UpdateDeliveryRequest $request, $id)
     {
-        $order = Order::findOrFail($id);
+        $order = Order::find($id);
+
+        if (!$order) {
+            Log::warning("Sifariş tapılmadı (delivery update): #{$id}");
+            return response()->json([
+                'status' => false,
+                'message' => 'Sifariş tapılmadı',
+                'data' => null
+            ], 404);
+        }
 
         $validated = $request->validated();
 
         if (!empty($validated['invoice_image'])) {
-            $imageData = $validated['invoice_image'];
-            $image = base64_decode($imageData);
+            $image = base64_decode($validated['invoice_image']);
             $fileName = 'invoice_' . time() . '.png';
             Storage::disk('public')->put('invoices/' . $fileName, $image);
             $validated['invoice_image'] = 'invoices/' . $fileName;
@@ -110,21 +159,19 @@ class OrderController extends Controller
 
         if (!empty($validated['courier_id'])) {
             $courier = User::where('id', $validated['courier_id'])
-                ->whereHas('role', function ($q) {
-                    $q->where('name', 'courier');
-                })->firstOrFail();
-
+                ->whereHas('role', fn($q) => $q->where('name', 'courier'))
+                ->firstOrFail();
             $validated['courier_id'] = $courier->id;
         }
 
         $order->update($validated);
 
-        info("Sifariş #{$order->id} çatdırılma məlumatları yeniləndi", $validated);
+        Log::info("Sifariş çatdırılma məlumatları yeniləndi: #{$id}", $validated);
 
         return response()->json([
+            'status' => true,
             'message' => 'Çatdırılma məlumatları uğurla yeniləndi',
-            'status' => 'success',
-            'data' => $order->fresh(),
+            'data' => $order->fresh()
         ]);
     }
 
@@ -137,24 +184,40 @@ class OrderController extends Controller
         ]);
 
         $newStatus = OrderStatus::where('key', $validated['status_key'])->firstOrFail();
-
         $order->status_id = $newStatus->id;
         $order->save();
 
         event(new OrderStatusChanged($order, $oldStatus, $newStatus->key));
 
+        Log::info("Sifariş statusu yeniləndi: #{$order->id} {$oldStatus} → {$newStatus->key}");
+
         return response()->json([
+            'status' => true,
             'message' => "Order #{$order->id} statusu {$oldStatus} → {$newStatus->key} oldu.",
             'data' => $order->load('status')
         ]);
     }
 
-
     public function destroy($id)
     {
-        $order = Order::findOrFail($id);
-        $order->delete();
+        $order = Order::find($id);
 
-        return response()->json(['message' => 'Sifariş silindi']);
+        if (!$order) {
+            Log::warning("Sifariş tapılmadı (destroy): #{$id}");
+            return response()->json([
+                'status' => false,
+                'message' => 'Sifariş tapılmadı',
+                'data' => null
+            ], 404);
+        }
+
+        $order->delete();
+        Log::info("Sifariş silindi: #{$id}");
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Sifariş uğurla silindi',
+            'data' => null
+        ]);
     }
 }

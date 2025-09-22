@@ -58,4 +58,22 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->hasOne(Profile::class);
     }
+
+    protected static function boot()
+    {
+        parent::boot();
+
+        static::creating(function ($user) {
+            $lastUser = self::whereNotNull('user_code')->orderBy('id', 'desc')->first();
+            $lastCode = $lastUser?->user_code;
+
+            if ($lastCode && preg_match('/U(\d+)/', $lastCode, $matches)) {
+                $nextNumber = (int)$matches[1] + 1;
+            } else {
+                $nextNumber = 1;
+            }
+
+            $user->user_code = 'U' . str_pad($nextNumber, 5, '0', STR_PAD_LEFT);
+        });
+    }
 }

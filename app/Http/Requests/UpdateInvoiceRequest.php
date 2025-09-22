@@ -19,6 +19,8 @@ class UpdateInvoiceRequest extends FormRequest
             'order_id' => 'sometimes|exists:orders,id',
             'invoice_number' => 'sometimes|string|unique:invoices,invoice_number,' . $invoiceId,
             'barcode' => 'sometimes|string|unique:invoices,barcode,' . $invoiceId,
+            'is_processed' => 'sometimes|boolean',
+            'processed_at' => 'nullable|date',
         ];
     }
 

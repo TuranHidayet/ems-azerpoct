@@ -15,12 +15,14 @@ use Illuminate\Support\Facades\Log;
 
 class UserController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $users = User::with('role')->get();
+        $perPage = $request->get('per_page', 15);
+
+        $users = User::with('role')->latest()->paginate($perPage);
 
         return response()->json([
-            'status' => 'success',
+            'status' => true,
             'message' => 'İstifadəçilər uğurla göstərildi',
             'data' => $users
         ]);
@@ -59,21 +61,6 @@ class UserController extends Controller
         ]);
     }
 
-    public function destroy($id)
-    {
-        $user = User::findOrFail($id);
-
-        // Pivot artıq yoxdur, detach lazım deyil
-        $user->delete();
-
-        Log::info("İstifadəçi silindi: #{$user->id}, email: {$user->email}");
-
-        return response()->json([
-            "status" => "success",
-            'message' => 'İstifadəçi uğurla silindi'
-        ]);
-    }
-
     public function assignRole(Request $request, $userId)
     {
         $request->validate([
@@ -89,6 +76,20 @@ class UserController extends Controller
         return response()->json([
             'message' => 'Rol uğurla təyin edildi',
             'role' => $role
+        ]);
+    }
+
+    public function destroy($id)
+    {
+        $user = User::findOrFail($id);
+
+        $user->delete();
+
+        Log::info("İstifadəçi silindi: #{$user->id}, email: {$user->email}");
+
+        return response()->json([
+            "status" => "success",
+            'message' => 'İstifadəçi uğurla silindi'
         ]);
     }
 }
