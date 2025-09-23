@@ -25,6 +25,8 @@ class UpdateOrderRequest extends FormRequest
             'source_id' => 'sometimes|exists:order_sources,id',
 
             // sender
+            'user_code' => 'sometimes|nullable|string|exists:users,user_code',
+            'company_name' => 'sometimes|nullable|string|max:255',
             'sender_name' => 'sometimes|string|max:255',
             'sender_phone' => 'sometimes|string|max:50',
             'sender_address' => 'sometimes|string|max:255',

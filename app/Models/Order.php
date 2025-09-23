@@ -9,9 +9,11 @@ use App\Models\OrderStatus;
 class Order extends Model
 {
     protected $fillable = [
+        'user_id',
         'source_id',
 
         // sender
+        'company_name',
         'sender_name',
         'sender_phone',
         'sender_address',

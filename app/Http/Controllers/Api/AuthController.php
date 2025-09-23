@@ -23,16 +23,22 @@ class AuthController extends Controller
         $data = $request->validated();
         $data['password'] = Hash::make($data['password']);
 
-        $user = User::create($data);
-
-        if (isset($data['role_id'])) {
-            $user->update(['role_id' => $data['role_id']]);
-        }
+        $user = User::create([
+            'name' => $data['name'],
+            'email' => $data['email'],
+            'phone' => $data['phone'] ?? null,
+            'password' => $data['password'],
+            'role_id' => $data['role_id'] ?? null,
+            'address' => $data['address'] ?? null,
+            'building' => $data['building'] ?? null,
+            'floor' => $data['floor'] ?? null,
+            'apartment' => $data['apartment'] ?? null,
+        ]);
 
         Profile::create([
             'user_id' => $user->id,
             'fullname' => $user->name,
-            'role_id' => $user->role_id ?? null,
+            'role_id' => $user->role_id,
         ]);
 
         event(new Registered($user));
@@ -48,6 +54,7 @@ class AuthController extends Controller
             ]
         ], 201);
     }
+
 
     public function registerWithPhone(Request $request)
     {

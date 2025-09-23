@@ -25,6 +25,10 @@ class UpdateUserRequest extends FormRequest
             'name' => 'sometimes|string|max:255',
             'email' => 'sometimes|email|max:255|unique:users,email,' . $this->route('user'),
             'phone' => 'sometimes|string|max:50',
+            'address' => 'sometimes|nullable|string|max:255',
+            'building' => 'sometimes|nullable|string|max:50',
+            'floor' => 'sometimes|nullable|string|max:50',
+            'apartment' => 'sometimes|nullable|string|max:50',
             'password' => 'sometimes|string|min:6|confirmed',
             'role_id' => 'sometimes|nullable|exists:roles,id',
         ];

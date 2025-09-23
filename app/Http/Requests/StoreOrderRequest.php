@@ -25,10 +25,12 @@ class StoreOrderRequest extends FormRequest
             'source_id' => 'sometimes|exists:order_sources,id',
 
             // sender
-            'sender_name' => 'required|string|max:255',
-            'sender_phone' => 'required|string|max:50',
-            'sender_address' => 'required|string|max:255',
-            'sender_email' => 'nullable|email|max:255',
+            'user_code' => 'nullable|string|exists:users,user_code',
+            'company_name' => 'nullable|string|max:255',
+            'sender_name' => $this->filled('user_code') ? ['nullable'] : ['required', 'string', 'max:255'],
+            'sender_phone' => $this->filled('user_code') ? ['nullable'] : ['required', 'string', 'max:20'],
+            'sender_address' => $this->filled('user_code') ? ['nullable'] : ['required', 'string'],
+            'sender_email'   => $this->filled('user_code') ? ['nullable', 'email'] : ['nullable', 'email'],
             'sender_building' => 'nullable|string|max:50',
             'sender_floor' => 'nullable|string|max:10',
             'sender_apartment' => 'nullable|string|max:10',

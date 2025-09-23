@@ -60,36 +60,59 @@ class OrderController extends Controller
         $data = $request->validated();
 
         if ($request->filled('user_code')) {
+            // User code varsa, user-i tapırıq
             $user = User::where('user_code', $request->user_code)->firstOrFail();
-        } else {
+
+            // User-in məlumatlarını sender_* hissələrinə doldururuq
+            $data['company_name']    = $user->company_name ?? null;
+            $data['sender_name']     = $user->name;
+            $data['sender_phone']    = $user->phone;
+            $data['sender_email']    = $user->email;
+            $data['sender_address']  = $user->address ?? null;
+            $data['sender_building'] = $user->building ?? null;
+            $data['sender_floor']    = $user->floor ?? null;
+            $data['sender_apartment'] = $user->apartment ?? null;
+
+            $data['user_id'] = $user->id;
+        } elseif ($request->filled('company_name')) {
+            // Əgər company_name var, yeni user yaradılır və ya mövcud olan tapılır
             $user = User::firstOrCreate(
                 ['email' => $data['sender_email']],
                 [
                     'name' => $data['sender_name'],
                     'phone' => $data['sender_phone'],
-                    'password' => bcrypt(Str::random(10)), 
-                    'role_id' => 3, 
+                    'password' => bcrypt(Str::random(10)),
+                    'role_id' => 4, // Məsələn: sender rolu
+                    'company_name' => $data['company_name'],
+                    'address' => $data['sender_address'] ?? null,
+                    'building' => $data['sender_building'] ?? null,
+                    'floor' => $data['sender_floor'] ?? null,
+                    'apartment' => $data['sender_apartment'] ?? null,
                 ]
             );
+
+            $data['user_id'] = $user->id;
         }
 
-        $data['user_id'] = $user->id;
-
+        // Default status
         $status = OrderStatus::where('key', 'new')->firstOrFail();
         $data['status_id'] = $status->id;
 
+        // Mənbə
         $sourceName = match (true) {
             request()->routeIs('admin.*') => 'dashboard',
             $request->isFromExcel ?? false => 'excel',
             $request->isFromApi ?? false => 'api',
-            default => 'mobile_app'
+            default => 'mobile_app',
         };
-
         $data['source_id'] = OrderSource::where('name', $sourceName)->value('id');
+
         $data['created_by'] = auth()->id();
 
+        // Order yaradılır
         $order = Order::create($data);
 
+        // Extra services varsa, sync edirik
         if ($request->has('extra_services')) {
             $order->extraServices()->sync($request->extra_services);
         }
@@ -97,14 +120,15 @@ class OrderController extends Controller
         event(new OrderCreated($order));
 
         return response()->json([
-            'status' => true,
+            'status' => 'success',
             'message' => 'Sifariş uğurla yaradıldı',
             'data' => [
                 'order' => $order->load(['status', 'source', 'extraServices']),
                 'user_code' => $user->user_code,
-            ]
+            ],
         ], 201);
     }
+
 
     public function update(UpdateOrderRequest $request, $id)
     {

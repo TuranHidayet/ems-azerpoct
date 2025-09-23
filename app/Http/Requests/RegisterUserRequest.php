@@ -26,6 +26,10 @@ class RegisterUserRequest extends FormRequest
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email',
             'phone' => 'nullable|string|max:20',
+            'address' => 'required|string|max:255',
+            'building' => 'nullable|string|max:50',
+            'floor' => 'nullable|string|max:50',
+            'apartment' => 'nullable|string|max:50',
             'password' => [
                 'required',
                 'confirmed',
@@ -52,6 +56,19 @@ class RegisterUserRequest extends FormRequest
 
             'phone.string' => 'Telefon nömrəsi düzgün formatda olmalıdır',
             'phone.max' => 'Telefon nömrəsi maksimum 20 simvol ola bilər',
+            
+            'address.required' => 'Ünvan boş buraxıla bilməz',
+            'address.string' => 'Ünvan düzgün formatda olmalıdır',
+            'address.max' => 'Ünvan maksimum 255 simvol ola bilər',
+
+            'building.string' => 'Bina düzgün formatda olmalıdır',
+            'building.max' => 'Bina maksimum 50 simvol ola bilər',
+
+            'floor.string' => 'Mərtəbə düzgün formatda olmalıdır',
+            'floor.max' => 'Mərtəbə maksimum 50 simvol ola bilər',
+
+            'apartment.string' => 'Mənzil düzgün formatda olmalıdır',
+            'apartment.max' => 'Mənzil maksimum 50 simvol ola bilər',
 
             'password.required' => 'Şifrə boş ola bilməz',
             'password.confirmed' => 'Şifrələr uyğun gəlmir',

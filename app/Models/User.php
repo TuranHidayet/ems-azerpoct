@@ -15,6 +15,10 @@ class User extends Authenticatable implements MustVerifyEmail
         'name',
         'email',
         'phone',
+        'address',
+        'building',
+        'floor',
+        'apartment',
         'password',
         'role_id',
     ];
