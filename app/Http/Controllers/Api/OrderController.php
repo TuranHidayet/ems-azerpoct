@@ -19,6 +19,7 @@ use App\Events\OrderStatusChanged;
 
 class OrderController extends Controller
 {
+
     public function index(Request $request)
     {
         $perPage = $request->get('per_page', 20);
@@ -75,14 +76,12 @@ class OrderController extends Controller
 
             $data['user_id'] = $user->id;
         } elseif ($request->filled('company_name')) {
-            // Əgər company_name var, yeni user yaradılır və ya mövcud olan tapılır
             $user = User::firstOrCreate(
                 ['email' => $data['sender_email']],
                 [
                     'name' => $data['sender_name'],
                     'phone' => $data['sender_phone'],
                     'password' => bcrypt(Str::random(10)),
-                    'role_id' => 4, // Məsələn: sender rolu
                     'company_name' => $data['company_name'],
                     'address' => $data['sender_address'] ?? null,
                     'building' => $data['sender_building'] ?? null,
@@ -94,11 +93,9 @@ class OrderController extends Controller
             $data['user_id'] = $user->id;
         }
 
-        // Default status
         $status = OrderStatus::where('key', 'new')->firstOrFail();
         $data['status_id'] = $status->id;
 
-        // Mənbə
         $sourceName = match (true) {
             request()->routeIs('admin.*') => 'dashboard',
             $request->isFromExcel ?? false => 'excel',
@@ -109,10 +106,8 @@ class OrderController extends Controller
 
         $data['created_by'] = auth()->id();
 
-        // Order yaradılır
         $order = Order::create($data);
 
-        // Extra services varsa, sync edirik
         if ($request->has('extra_services')) {
             $order->extraServices()->sync($request->extra_services);
         }

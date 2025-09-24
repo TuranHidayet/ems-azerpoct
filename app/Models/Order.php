@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\OrderStatusLog;
 use App\Models\OrderStatus;
+use Illuminate\Database\Eloquent\Builder;
 
 class Order extends Model
 {
@@ -108,5 +109,12 @@ class Order extends Model
     public function courier()
     {
         return $this->belongsTo(User::class, 'courier_id');
+    }
+
+    protected static function booted()
+    {
+        static::addGlobalScope('not_deleted', function (Builder $builder) {
+            $builder->where('is_deleted', 0);
+        });
     }
 }

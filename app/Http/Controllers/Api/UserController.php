@@ -81,15 +81,34 @@ class UserController extends Controller
 
     public function destroy($id)
     {
-        $user = User::findOrFail($id);
+        $user = User::with('orders')->findOrFail($id);
 
-        $user->delete();
+        $user->update(['is_deleted' => 1]);
 
-        Log::info("İstifadəçi silindi: #{$user->id}, email: {$user->email}");
+        $user->orders()->update(['is_deleted' => 1]);
+
+        Log::info("İstifadəçi soft delete edildi: #{$user->id}, email: {$user->email}");
 
         return response()->json([
             "status" => "success",
-            'message' => 'İstifadəçi uğurla silindi'
+            'message' => 'İstifadəçi uğurla silindi (is_deleted=1)'
+        ]);
+    }
+
+    public function restore($id)
+    {
+        // Global scope var, ona görə onu bypass edirik
+        $user = User::withoutGlobalScope('not_deleted')->findOrFail($id);
+
+        // User və bağlı order-lərin is_deleted = 0 edirik
+        $user->update(['is_deleted' => 0]);
+        $user->orders()->withoutGlobalScope('not_deleted')->update(['is_deleted' => 0]);
+
+        Log::info("İstifadəçi və order-ləri bərpa edildi: #{$user->id}");
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'İstifadəçi və onun order-ləri uğurla bərpa edildi'
         ]);
     }
 }

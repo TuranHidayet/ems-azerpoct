@@ -79,6 +79,26 @@ class RoleController extends Controller
         ]);
     }
 
+    public function assignPermissions(Request $request, $roleId)
+    {
+        $request->validate([
+            'permissions' => 'required|array',
+            'permissions.*' => 'integer|exists:permissions,id'
+        ]);
+
+        $role = Role::findOrFail($roleId);
+
+        $role->permissions()->sync($request->permissions);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Permissions uğurla təyin edildi',
+            'role_id' => $role->id,
+            'permissions' => $role->permissions()->pluck('permissions.id')
+        ]);
+    }
+
+
     public function destroy($id)
     {
         $role = Role::findOrFail($id);

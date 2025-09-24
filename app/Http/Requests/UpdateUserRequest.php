@@ -3,34 +3,66 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateUserRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
+        $userId = $this->route('user');
         return [
-            'name' => 'sometimes|string|max:255',
-            'email' => 'sometimes|email|max:255|unique:users,email,' . $this->route('user'),
-            'phone' => 'sometimes|string|max:50',
-            'address' => 'sometimes|nullable|string|max:255',
-            'building' => 'sometimes|nullable|string|max:50',
-            'floor' => 'sometimes|nullable|string|max:50',
+            'name'      => 'sometimes|string|max:255',
+            'email'     => [
+                'sometimes',
+                'nullable',
+                'email',
+                'max:255',
+                Rule::unique('users', 'email')->ignore($userId),
+            ],
+            'phone'     => 'sometimes|nullable|string|max:50',
+            'address'   => 'sometimes|nullable|string|max:255',
+            'building'  => 'sometimes|nullable|string|max:50',
+            'floor'     => 'sometimes|nullable|string|max:50',
             'apartment' => 'sometimes|nullable|string|max:50',
-            'password' => 'sometimes|string|min:6|confirmed',
-            'role_id' => 'sometimes|nullable|exists:roles,id',
+            'password'  => 'sometimes|string|min:6|confirmed',
+            'role_id'   => 'sometimes|nullable|exists:roles,id',
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'name.string'   => 'Ad yalnız mətn ola bilər.',
+            'name.max'      => 'Ad 255 simvoldan uzun ola bilməz.',
+
+            'email.email'   => 'Düzgün email ünvanı daxil edin.',
+            'email.max'     => 'Email 255 simvoldan uzun ola bilməz.',
+
+            'phone.string'  => 'Telefon yalnız mətn ola bilər.',
+            'phone.max'     => 'Telefon 50 simvoldan uzun ola bilməz.',
+
+            'address.string' => 'Ünvan yalnız mətn ola bilər.',
+            'address.max'    => 'Ünvan 255 simvoldan uzun ola bilməz.',
+
+            'building.string' => 'Bina məlumatı yalnız mətn ola bilər.',
+            'building.max'    => 'Bina məlumatı 50 simvoldan uzun ola bilməz.',
+
+            'floor.string' => 'Mərtəbə yalnız mətn ola bilər.',
+            'floor.max'    => 'Mərtəbə 50 simvoldan uzun ola bilməz.',
+
+            'apartment.string' => 'Mənzil yalnız mətn ola bilər.',
+            'apartment.max'    => 'Mənzil 50 simvoldan uzun ola bilməz.',
+
+            'password.string'     => 'Şifrə yalnız mətn ola bilər.',
+            'password.min'        => 'Şifrə minimum 6 simvoldan ibarət olmalıdır.',
+            'password.confirmed'  => 'Şifrə təsdiqi uyğun deyil.',
+
+            'role_id.exists' => 'Seçilmiş rol mövcud deyil.',
         ];
     }
 }

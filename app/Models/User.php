@@ -6,6 +6,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Laravel\Sanctum\HasApiTokens;
+use Illuminate\Database\Eloquent\Builder;
 
 class User extends Authenticatable implements MustVerifyEmail
 {
@@ -21,6 +22,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'apartment',
         'password',
         'role_id',
+        'is_deleted',
     ];
 
     protected $hidden = [
@@ -33,18 +35,32 @@ class User extends Authenticatable implements MustVerifyEmail
         'phone_verified_at' => 'datetime',
     ];
 
+    public function orders()
+    {
+        return $this->hasMany(Order::class, 'user_id');
+    }
+
     public function role()
     {
         return $this->belongsTo(Role::class);
     }
 
-    public function hasPermission($permission)
+    public function permissions()
     {
-        foreach ($this->roles as $role) {
-            if ($role->permissions->contains('name', $permission)) {
+        return $this->belongsToMany(Permission::class, 'permission_role');
+    }
+
+    public function hasPermission($permissionName)
+    {
+        // Əgər user-in rolu varsa, permissions-ları yüklə, yoxsa boş kolleksiya
+        $permissions = $this->role ? $this->role->permissions : collect();
+
+        foreach ($permissions as $permission) {
+            if ($permission->name === $permissionName) {
                 return true;
             }
         }
+
         return false;
     }
 
@@ -70,14 +86,12 @@ class User extends Authenticatable implements MustVerifyEmail
         static::creating(function ($user) {
             $lastUser = self::whereNotNull('user_code')->orderBy('id', 'desc')->first();
             $lastCode = $lastUser?->user_code;
-
-            if ($lastCode && preg_match('/U(\d+)/', $lastCode, $matches)) {
-                $nextNumber = (int)$matches[1] + 1;
-            } else {
-                $nextNumber = 1;
-            }
-
+            $nextNumber = $lastCode && preg_match('/U(\d+)/', $lastCode, $matches) ? (int)$matches[1] + 1 : 1;
             $user->user_code = 'U' . str_pad($nextNumber, 5, '0', STR_PAD_LEFT);
+        });
+
+        static::addGlobalScope('not_deleted', function (Builder $builder) {
+            $builder->where('is_deleted', 0);
         });
     }
 }
