@@ -94,4 +94,16 @@ class User extends Authenticatable implements MustVerifyEmail
             $builder->where('is_deleted', 0);
         });
     }
+
+    public function invoices()
+    {
+        return $this->hasManyThrough(
+            Invoice::class,   // son hədəf model
+            Order::class,     // ara model
+            'user_id',        // orders cədvəlində user_id sütunu
+            'order_id',       // invoices cədvəlində order_id sütunu
+            'id',             // users cədvəlində id sütunu
+            'id'              // orders cədvəlində id sütunu
+        );
+    }
 }

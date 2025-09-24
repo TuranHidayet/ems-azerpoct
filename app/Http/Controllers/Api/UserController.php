@@ -79,6 +79,16 @@ class UserController extends Controller
         ]);
     }
 
+    public function invoices($id)
+    {
+        $user = User::findOrFail($id);
+        return response()->json([
+            'user' => $user->name,
+            'invoices' => $user->invoices
+        ]);
+    }
+
+
     public function destroy($id)
     {
         $user = User::with('orders')->findOrFail($id);
