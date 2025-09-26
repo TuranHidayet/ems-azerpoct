@@ -4,27 +4,31 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateUserRequest;
-use App\Models\CourierProfile;
-use App\Models\CustomerProfile;
-use App\Models\ManagerProfile;
 use App\Models\Role;
 use Illuminate\Http\Request;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Cache;
 
 class UserController extends Controller
 {
     public function index(Request $request)
     {
-        $perPage = $request->get('per_page', 15);
+        $perPage = $request->get('per_page', 20);
 
-        $users = User::with('role')->latest()->paginate($perPage);
+        $cacheKey = "users_perPage_{$perPage}";
+
+        $users = Cache::remember($cacheKey, 60, function () use ($perPage) {
+            return User::with('role')->latest()->paginate($perPage);
+        });
+
+        Log::info("İstifadəçilər cache ilə çağırıldı (perPage: {$perPage})");
 
         return response()->json([
-            'status' => true,
+            'status'  => true,
             'message' => 'İstifadəçilər uğurla göstərildi',
-            'data' => $users
+            'data'    => $users->toArray(),
         ]);
     }
 
@@ -51,6 +55,8 @@ class UserController extends Controller
         }
 
         $user->update($validated);
+
+        Cache::forget('users_perPage_20');
 
         Log::info("İstifadəçi məlumatları yeniləndi", ['user_id' => $user->id, 'email' => $user->email]);
 

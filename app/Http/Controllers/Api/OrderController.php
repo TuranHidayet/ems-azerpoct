@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use App\Events\OrderCreated;
 use App\Events\OrderStatusChanged;
+use Illuminate\Support\Facades\Cache;
 
 class OrderController extends Controller
 {
@@ -23,16 +24,22 @@ class OrderController extends Controller
     public function index(Request $request)
     {
         $perPage = $request->get('per_page', 20);
-        $orders = Order::with(['status', 'source', 'extraServices'])->latest()->paginate($perPage);
 
-        Log::info('Bütün sifarişlər çağırıldı (pagination: ' . $perPage . ')');
+        $cacheKey = "orders_perPage_{$perPage}";
+
+        $orders = Cache::remember($cacheKey, 60, function () use ($perPage) {
+            return Order::paginate($perPage);
+        });
+
+        Log::info("Sifarişlər cache ilə çağırıldı (perPage: {$perPage})");
 
         return response()->json([
-            'status' => true,
+            'status'  => true,
             'message' => 'Sifarişlərin siyahısı',
-            'data' => $orders
+            'data'    => $orders->toArray(),
         ]);
     }
+
 
     public function show($id)
     {
@@ -108,6 +115,11 @@ class OrderController extends Controller
 
         $order = Order::create($data);
 
+        $perPageOptions = [15, 20, 50];
+        foreach ($perPageOptions as $perPage) {
+            Cache::forget("orders_perPage_{$perPage}");
+        }
+
         if ($request->has('extra_services')) {
             $order->extraServices()->sync($request->extra_services);
         }
@@ -140,6 +152,11 @@ class OrderController extends Controller
 
         $validated = $request->validated();
         $order->update($validated);
+
+        $perPageOptions = [15, 20, 50];
+        foreach ($perPageOptions as $perPage) {
+            Cache::forget("orders_perPage_{$perPage}");
+        }
 
         if ($request->has('extra_services')) {
             $order->extraServices()->sync($request->extra_services);
@@ -185,6 +202,11 @@ class OrderController extends Controller
 
         $order->update($validated);
 
+        $perPageOptions = [15, 20, 50];
+        foreach ($perPageOptions as $perPage) {
+            Cache::forget("orders_perPage_{$perPage}");
+        }
+
         Log::info("Sifariş çatdırılma məlumatları yeniləndi: #{$id}", $validated);
 
         return response()->json([
@@ -205,6 +227,11 @@ class OrderController extends Controller
         $newStatus = OrderStatus::where('key', $validated['status_key'])->firstOrFail();
         $order->status_id = $newStatus->id;
         $order->save();
+
+        $perPageOptions = [15, 20, 50];
+        foreach ($perPageOptions as $perPage) {
+            Cache::forget("orders_perPage_{$perPage}");
+        }
 
         event(new OrderStatusChanged($order, $oldStatus, $newStatus->key));
 
@@ -231,6 +258,12 @@ class OrderController extends Controller
         }
 
         $order->delete();
+
+        $perPageOptions = [15, 20, 50];
+        foreach ($perPageOptions as $perPage) {
+            Cache::forget("orders_perPage_{$perPage}");
+        }
+        
         Log::info("Sifariş silindi: #{$id}");
 
         return response()->json([

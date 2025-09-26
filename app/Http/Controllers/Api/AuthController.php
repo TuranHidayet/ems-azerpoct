@@ -15,6 +15,7 @@ use App\Models\UserOtp;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Str;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 
 class AuthController extends Controller
 {
@@ -40,6 +41,11 @@ class AuthController extends Controller
             'fullname' => $user->name,
             'role_id' => $user->role_id,
         ]);
+
+        $perPageOptions = [15, 20, 50];
+        foreach ($perPageOptions as $perPage) {
+            Cache::forget("users_perPage_{$perPage}");
+        }
 
         event(new Registered($user));
 
@@ -84,6 +90,11 @@ class AuthController extends Controller
             'user_id' => $user->id,
             'data' => json_encode([]),
         ]);
+
+        $perPageOptions = [15, 20, 50];
+        foreach ($perPageOptions as $perPage) {
+            Cache::forget("users_perPage_{$perPage}");
+        }
 
         $otpCode = rand(100000, 999999);
         $expiresAt = Carbon::now()->addMinutes(5);
