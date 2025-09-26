@@ -15,7 +15,8 @@ use App\Http\Controllers\Api\{
     PermissionController,
     ProfileController,
     InvoiceController,
-    InvoiceItemController
+    InvoiceItemController,
+    LogController
 };
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
@@ -99,3 +100,7 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 });
 
+Route::prefix('logs')->group(function() {
+    Route::get('/', [LogController::class, 'index']); // logları siyahıla
+    Route::post('/', [LogController::class, 'store']); // log əlavə et (manual test üçün)
+});

@@ -2,7 +2,12 @@
 
 namespace App\Providers;
 
+use App\Models\Invoice;
 use Illuminate\Support\ServiceProvider;
+use App\Models\Order;
+use App\Models\Role;
+use App\Models\User;
+use App\Observers\ModelActivityObserver;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -19,6 +24,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        Order::observe(ModelActivityObserver::class);
+        User::observe(ModelActivityObserver::class);
+        Invoice::observe(ModelActivityObserver::class);
+        Role::observe(ModelActivityObserver::class);
     }
 }

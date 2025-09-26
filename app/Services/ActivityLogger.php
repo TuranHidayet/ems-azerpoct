@@ -1,0 +1,87 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\LogEntry;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
+
+class ActivityLogger
+{
+    /**
+     * Log yazmaq üçün əsas metod
+     * @param array $data
+     */
+    public function log(array $data)
+    {
+        $user = Auth::user();
+
+        $default = [
+            'type' => $data['type'] ?? 'audit', 
+            'level' => $data['level'] ?? 'info', 
+            'user_id' => $data['user_id'] ?? optional($user)->id,
+            'username' => $data['username'] ?? optional($user)->name,
+            'ip' => $data['ip'] ?? Request::ip(),
+            'user_agent' => $data['user_agent'] ?? Request::header('User-Agent'),
+            'route' => $data['route'] ?? optional(Route::current())->getName() ?? 'undefined',
+            'url' => $data['url'] ?? Request::fullUrl(),
+            'payload' => $data['payload'] ?? Request::all(), 
+            'tags' => $data['tags'] ?? $this->generateTags($data),
+        ];
+
+        $payload = array_merge($default, $data);
+
+        if (isset($payload['payload'])) {
+            $payload['payload'] = $this->maskSensitive($payload['payload']);
+        }
+        if (isset($payload['changes'])) {
+            $payload['changes'] = $this->maskSensitive($payload['changes']);
+        }
+
+        Log::info('ActivityLogger Payload:', $payload);
+
+        LogEntry::create($payload);
+    }
+
+    /**
+     * Sensitive sahələri maskələmək
+     */
+    protected function maskSensitive($arr)
+    {
+        $sensitive = ['password', 'password_confirmation', 'card_number', 'cvv', 'token'];
+        if (is_array($arr)) {
+            foreach ($sensitive as $key) {
+                if (array_key_exists($key, $arr)) $arr[$key] = '*****';
+            }
+            foreach ($arr as $k => $v) {
+                if (is_array($v)) $arr[$k] = $this->maskSensitive($v);
+            }
+        }
+        return $arr;
+    }
+
+    /**
+     * Tags yaratmaq üçün dinamik metod
+     */
+    protected function generateTags(array $data)
+    {
+        $tags = [];
+
+        if (!empty($data['action'])) {
+            $tags[] = strtolower($data['action']);
+        }
+
+        if (!empty($data['model'])) {
+            $modelParts = explode('\\', $data['model']);
+            $tags[] = strtolower(end($modelParts));
+        }
+
+        if (!empty($data['type'])) {
+            $tags[] = strtolower($data['type']);
+        }
+
+        return implode(',', $tags); 
+    }
+}
