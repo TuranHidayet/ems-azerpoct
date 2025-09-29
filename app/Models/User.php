@@ -52,7 +52,6 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function hasPermission($permissionName)
     {
-        // Əgər user-in rolu varsa, permissions-ları yüklə, yoxsa boş kolleksiya
         $permissions = $this->role ? $this->role->permissions : collect();
 
         foreach ($permissions as $permission) {
@@ -98,12 +97,12 @@ class User extends Authenticatable implements MustVerifyEmail
     public function invoices()
     {
         return $this->hasManyThrough(
-            Invoice::class,   // son hədəf model
-            Order::class,     // ara model
-            'user_id',        // orders cədvəlində user_id sütunu
-            'order_id',       // invoices cədvəlində order_id sütunu
-            'id',             // users cədvəlində id sütunu
-            'id'              // orders cədvəlində id sütunu
+            Invoice::class,  
+            Order::class,     
+            'user_id',      
+            'order_id',   
+            'id',      
+            'id'  
         );
     }
 }

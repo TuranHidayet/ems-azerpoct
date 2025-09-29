@@ -10,20 +10,23 @@ use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Cache;
+use App\Services\UserFilterService;
 
 class UserController extends Controller
 {
     public function index(Request $request)
     {
-        $perPage = $request->get('per_page', 20);
+        $filters = $request->all();
+        $perPage = $filters['per_page'] ?? 20;
 
-        $cacheKey = "users_perPage_{$perPage}";
+        $cacheKey = "users_" . md5(json_encode($filters)) . "_perPage_{$perPage}";
 
-        $users = Cache::remember($cacheKey, 60, function () use ($perPage) {
-            return User::with('role')->latest()->paginate($perPage);
+        $users = Cache::remember($cacheKey, 60, function () use ($filters, $perPage) {
+            $filters['per_page'] = $perPage; 
+            return (new UserFilterService())->filter($filters);
         });
 
-        Log::info("İstifadəçilər cache ilə çağırıldı (perPage: {$perPage})");
+        Log::info("İstifadəçilər cache ilə çağırıldı", ['perPage' => $perPage, 'filters' => $filters]);
 
         return response()->json([
             'status'  => true,
