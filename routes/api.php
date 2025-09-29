@@ -98,9 +98,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::apiResource('extra-services', ExtraServiceController::class);
         Route::apiResource('order-sources', OrderSourceController::class);
     });
-});
 
-Route::prefix('logs')->group(function() {
-    Route::get('/', [LogController::class, 'index']); // logları siyahıla
-    Route::post('/', [LogController::class, 'store']); // log əlavə et (manual test üçün)
+    // Logs
+    Route::prefix('logs')->group(function () {
+        Route::get('/', [LogController::class, 'index']);
+        Route::post('/', [LogController::class, 'store']);
+    });
 });

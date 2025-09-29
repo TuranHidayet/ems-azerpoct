@@ -62,7 +62,6 @@ class UpdateOrderRequest extends FormRequest
             // status
             'status_id' => 'sometimes|exists:order_statuses,id',
 
-            'qaime_number' => 'nullable|string|max:255',
             'delivery_date' => 'nullable|date',
             'delivery_time' => 'nullable',
             'received_by' => 'nullable|string|max:255',

@@ -111,6 +111,11 @@ class Order extends Model
         return $this->belongsTo(User::class, 'courier_id');
     }
 
+    public function invoice()
+    {
+        return $this->hasOne(Invoice::class, 'order_id');
+    }
+
     protected static function booted()
     {
         static::addGlobalScope('not_deleted', function (Builder $builder) {

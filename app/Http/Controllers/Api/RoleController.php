@@ -88,7 +88,7 @@ class RoleController extends Controller
 
         $role = Role::findOrFail($roleId);
 
-        $role->permissions()->sync($request->permissions);
+        $role->permissions()->syncWithoutDetaching($request->permissions);
 
         return response()->json([
             'status' => 'success',

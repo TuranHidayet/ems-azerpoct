@@ -61,7 +61,6 @@ class StoreOrderRequest extends FormRequest
             // status
             'created_by' => 'nullable|integer|exists:users,id',
 
-            'qaime_number' => 'nullable|string|max:255',
             'delivery_date' => 'nullable|date',
             'delivery_time' => 'nullable',
             'received_by' => 'nullable|string|max:255',

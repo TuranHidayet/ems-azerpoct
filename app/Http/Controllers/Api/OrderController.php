@@ -17,6 +17,7 @@ use Illuminate\Support\Str;
 use App\Events\OrderCreated;
 use App\Events\OrderStatusChanged;
 use Illuminate\Support\Facades\Cache;
+use App\Services\OrderFilterService;
 
 class OrderController extends Controller
 {
@@ -25,13 +26,14 @@ class OrderController extends Controller
     {
         $perPage = $request->get('per_page', 20);
 
-        $cacheKey = "orders_perPage_{$perPage}";
+        $cacheKey = 'orders_' . md5(json_encode($request->all()));
 
-        $orders = Cache::remember($cacheKey, 60, function () use ($perPage) {
-            return Order::paginate($perPage);
+        $orders = Cache::remember($cacheKey, 60, function () use ($request) {
+            $filters = $request->all();
+            return (new OrderFilterService)->filter($filters);
         });
 
-        Log::info("Sifarişlər cache ilə çağırıldı (perPage: {$perPage})");
+        Log::info("Sifarişlər cache ilə çağırıldı (filters: " . json_encode($request->all()) . ")");
 
         return response()->json([
             'status'  => true,
@@ -39,6 +41,7 @@ class OrderController extends Controller
             'data'    => $orders->toArray(),
         ]);
     }
+
 
 
     public function show($id)
@@ -65,75 +68,89 @@ class OrderController extends Controller
 
     public function store(StoreOrderRequest $request)
     {
-        $data = $request->validated();
+        $lockKey = 'order_create_' . auth()->id();
+        $lock = Cache::lock($lockKey, 10);
 
-        if ($request->filled('user_code')) {
-            // User code varsa, user-i tapırıq
-            $user = User::where('user_code', $request->user_code)->firstOrFail();
-
-            // User-in məlumatlarını sender_* hissələrinə doldururuq
-            $data['company_name']    = $user->company_name ?? null;
-            $data['sender_name']     = $user->name;
-            $data['sender_phone']    = $user->phone;
-            $data['sender_email']    = $user->email;
-            $data['sender_address']  = $user->address ?? null;
-            $data['sender_building'] = $user->building ?? null;
-            $data['sender_floor']    = $user->floor ?? null;
-            $data['sender_apartment'] = $user->apartment ?? null;
-
-            $data['user_id'] = $user->id;
-        } elseif ($request->filled('company_name')) {
-            $user = User::firstOrCreate(
-                ['email' => $data['sender_email']],
-                [
-                    'name' => $data['sender_name'],
-                    'phone' => $data['sender_phone'],
-                    'password' => bcrypt(Str::random(10)),
-                    'company_name' => $data['company_name'],
-                    'address' => $data['sender_address'] ?? null,
-                    'building' => $data['sender_building'] ?? null,
-                    'floor' => $data['sender_floor'] ?? null,
-                    'apartment' => $data['sender_apartment'] ?? null,
-                ]
-            );
-
-            $data['user_id'] = $user->id;
+        if (!$lock->get()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Sifariş göndərilir. Zəhmət olmasa, bir neçə saniyə sonra yenidən yoxlayın.'
+            ], 429);
         }
 
-        $status = OrderStatus::where('key', 'new')->firstOrFail();
-        $data['status_id'] = $status->id;
+        try {
+            sleep(5);
+            $data = $request->validated();
 
-        $sourceName = match (true) {
-            request()->routeIs('admin.*') => 'dashboard',
-            $request->isFromExcel ?? false => 'excel',
-            $request->isFromApi ?? false => 'api',
-            default => 'mobile_app',
-        };
-        $data['source_id'] = OrderSource::where('name', $sourceName)->value('id');
+            if ($request->filled('user_code')) {
+                $user = User::where('user_code', $request->user_code)->firstOrFail();
 
-        $data['created_by'] = auth()->id();
+                $data['company_name']    = $user->company_name ?? null;
+                $data['sender_name']     = $user->name;
+                $data['sender_phone']    = $user->phone;
+                $data['sender_email']    = $user->email;
+                $data['sender_address']  = $user->address ?? null;
+                $data['sender_building'] = $user->building ?? null;
+                $data['sender_floor']    = $user->floor ?? null;
+                $data['sender_apartment'] = $user->apartment ?? null;
 
-        $order = Order::create($data);
+                $data['user_id'] = $user->id;
+            } elseif ($request->filled('company_name')) {
+                $user = User::firstOrCreate(
+                    ['email' => $data['sender_email']],
+                    [
+                        'name' => $data['sender_name'],
+                        'phone' => $data['sender_phone'],
+                        'password' => bcrypt(Str::random(10)),
+                        'company_name' => $data['company_name'],
+                        'address' => $data['sender_address'] ?? null,
+                        'building' => $data['sender_building'] ?? null,
+                        'floor' => $data['sender_floor'] ?? null,
+                        'apartment' => $data['sender_apartment'] ?? null,
+                    ]
+                );
 
-        $perPageOptions = [15, 20, 50];
-        foreach ($perPageOptions as $perPage) {
-            Cache::forget("orders_perPage_{$perPage}");
+                $data['user_id'] = $user->id;
+            }
+
+            $status = OrderStatus::where('key', 'new')->firstOrFail();
+            $data['status_id'] = $status->id;
+
+            $sourceName = match (true) {
+                request()->routeIs('admin.*') => 'dashboard',
+                $request->isFromExcel ?? false => 'excel',
+                $request->isFromApi ?? false => 'api',
+                default => 'mobile_app',
+            };
+            $data['source_id'] = OrderSource::where('name', $sourceName)->value('id');
+
+            $data['created_by'] = auth()->id();
+
+            $order = Order::create($data);
+
+
+            $perPageOptions = [15, 20, 50];
+            foreach ($perPageOptions as $perPage) {
+                Cache::forget("orders_perPage_{$perPage}");
+            }
+
+            if ($request->has('extra_services')) {
+                $order->extraServices()->sync($request->extra_services);
+            }
+
+            event(new OrderCreated($order));
+
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Sifariş uğurla yaradıldı',
+                'data' => [
+                    'order' => $order->load(['status', 'source', 'extraServices']),
+                    'user_code' => $user->user_code,
+                ],
+            ], 201);
+        } finally {
+            $lock->release();
         }
-
-        if ($request->has('extra_services')) {
-            $order->extraServices()->sync($request->extra_services);
-        }
-
-        event(new OrderCreated($order));
-
-        return response()->json([
-            'status' => 'success',
-            'message' => 'Sifariş uğurla yaradıldı',
-            'data' => [
-                'order' => $order->load(['status', 'source', 'extraServices']),
-                'user_code' => $user->user_code,
-            ],
-        ], 201);
     }
 
 
@@ -263,7 +280,7 @@ class OrderController extends Controller
         foreach ($perPageOptions as $perPage) {
             Cache::forget("orders_perPage_{$perPage}");
         }
-        
+
         Log::info("Sifariş silindi: #{$id}");
 
         return response()->json([
