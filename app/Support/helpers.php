@@ -1,0 +1,31 @@
+<?php
+
+use Illuminate\Support\Facades\DB;
+
+if (! function_exists('getVatPercentage')) {
+    function getVatPercentage(): float
+    {
+        $val = DB::table('settings')->where('key', 'vat_percentage')->value('value');
+        return $val !== null ? (float)$val : 18.0;
+    }
+}
+
+if (! function_exists('generateInvoiceNumber')) {
+    function generateInvoiceNumber(): string
+    {
+        $year = now()->format('Y');
+
+        $last = \App\Models\FinancialInvoice::query()
+            ->whereYear('created_at', $year)
+            ->orderByDesc('id')
+            ->value('invoice_number');
+
+        $seq = 0;
+        if ($last && preg_match('/^INV-' . $year . '-(\d{4,})$/', $last, $m)) {
+            $seq = (int)$m[1];
+        }
+
+        $next = $seq + 1;
+        return sprintf('INV-%s-%04d', $year, $next);
+    }
+}

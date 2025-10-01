@@ -16,7 +16,8 @@ use App\Http\Controllers\Api\{
     ProfileController,
     InvoiceController,
     InvoiceItemController,
-    LogController
+    LogController,
+    FinancialInvoiceController
 };
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
@@ -103,5 +104,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('logs')->group(function () {
         Route::get('/', [LogController::class, 'index']);
         Route::post('/', [LogController::class, 'store']);
+    });
+
+    Route::prefix('financial-invoices')->group(function () {
+        Route::get('/', [FinancialInvoiceController::class, 'index']);
+        Route::post('/', [FinancialInvoiceController::class, 'store']);
+        Route::get('/{financialInvoice}', [FinancialInvoiceController::class, 'show']);
+        Route::patch('/{financialInvoice}/status', [FinancialInvoiceController::class, 'updateStatus']);
+        Route::post('/{financialInvoice}/extra-cost', [FinancialInvoiceController::class, 'addExtraCost']);
+        Route::get('{id}/export', [FinancialInvoiceController::class, 'export']);
     });
 });

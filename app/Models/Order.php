@@ -49,7 +49,6 @@ class Order extends Model
 
         'created_by',
 
-        'qaime_number',
         'delivery_date',
         'delivery_time',
         'received_by',
