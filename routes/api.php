@@ -58,11 +58,11 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Order management
     Route::prefix('orders')->group(function () {
-        Route::get('/', [OrderController::class, 'index'])->middleware('permission:order.view');
-        Route::post('/', [OrderController::class, 'store'])->middleware('permission:order.create');
-        Route::get('{id}', [OrderController::class, 'show'])->middleware('permission:order.view');
-        Route::put('{id}', [OrderController::class, 'update'])->middleware('permission:order.update');
-        Route::delete('{id}', [OrderController::class, 'destroy'])->middleware('permission:order.delete');
+        Route::get('/', [OrderController::class, 'index']);
+        Route::post('/', [OrderController::class, 'store']);
+        Route::get('{id}', [OrderController::class, 'show']);
+        Route::put('{id}', [OrderController::class, 'update']);
+        Route::delete('{id}', [OrderController::class, 'destroy']);
         Route::patch('{order}/status', [OrderController::class, 'updateStatus']);
         Route::put('{id}/delivery', [OrderController::class, 'updateDelivery']);
     });

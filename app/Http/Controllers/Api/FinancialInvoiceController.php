@@ -250,8 +250,7 @@ class FinancialInvoiceController extends Controller
     public function export($id, Request $request)
     {
         $format = $request->query('format', 'pdf');
-
-        $invoice = FinancialInvoice::with('items')->findOrFail($id);
+        $invoice = FinancialInvoice::with(['items.order', 'items.extraService'])->findOrFail($id);
 
         $allowed = ['pdf', 'excel'];
         if (!in_array($format, $allowed)) {
@@ -262,18 +261,70 @@ class FinancialInvoiceController extends Controller
         }
 
         if ($format === 'pdf') {
-            $html = '<h1>Hesab-Faktura: ' . $invoice->invoice_number . '</h1>';
-            $html .= '<p>Client: ' . $invoice->client_name . '</p>';
-            $html .= '<p>Period: ' . $invoice->period_start . ' - ' . $invoice->period_end . '</p>';
-            $html .= '<table border="1" cellpadding="5" cellspacing="0"><tr><th>Order ID</th><th>Amount</th></tr>';
-            foreach ($invoice->items as $item) {
-                $html .= '<tr><td>' . $item->order_id . '</td><td>' . $item->amount_with_vat . '</td></tr>';
+            $html = '
+        <html lang="az">
+        <head>
+            <meta charset="UTF-8">
+            <style>
+                body {
+                    font-family: "DejaVu Sans", sans-serif;
+                    font-size: 12px;
+                }
+                table {
+                    width: 100%;
+                    border-collapse: collapse;
+                }
+                th, td {
+                    border: 1px solid #000;
+                    padding: 6px;
+                }
+                th {
+                    background: #f2f2f2;
+                    text-align: left;
+                }
+                td:last-child, th:last-child {
+                    text-align: right;
+                }
+            </style>
+        </head>
+        <body>';
+
+            $html .= '<h2>Hesab-Faktura: ' . e($invoice->invoice_number) . '</h2>';
+            $html .= '<p><strong>Müştəri:</strong> ' . e($invoice->client_name) . '</p>';
+            $html .= '<p><strong>Dövür:</strong> ' . e($invoice->period_start) . ' - ' . e($invoice->period_end) . '</p>';
+            $html .= '<br><table><tr><th>Xidmət</th><th>Məbləğ (AZN)</th></tr>';
+
+            $grouped = $invoice->items->groupBy('order_id');
+
+            foreach ($grouped as $orderId => $items) {
+                $mainService = $items->firstWhere('service_type', '!=', 'extra');
+                $extraServices = $items->where('service_type', 'extra');
+
+                if ($mainService) {
+                    $html .= '<tr>
+                    <td>' . e($mainService->description) . '</td>
+                    <td>' . number_format($mainService->amount_with_vat, 2) . '</td>
+                </tr>';
+                }
+
+                if ($extraServices->count() > 0) {
+                    $names = $extraServices->pluck('description')->implode(', ');
+                    $sum = $extraServices->sum('amount_with_vat');
+
+                    $html .= '<tr>
+                    <td><em>Əlavə xidmətlər (' . e($names) . ')</em></td>
+                    <td>' . number_format($sum, 2) . '</td>
+                </tr>';
+                }
             }
-            $html .= '</table>';
-            $html .= '<p>Total: ' . $invoice->total_with_vat . '</p>';
 
-            $pdf = Pdf::loadHTML($html);
+            $html .= '<tr>
+            <td style="text-align:right;"><strong>Cəmi:</strong></td>
+            <td><strong>' . number_format($invoice->total_with_vat, 2) . ' AZN</strong></td>
+        </tr>';
+            $html .= '</table></body></html>';
 
+            $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadHTML($html)->setPaper('a4', 'portrait');
             return response()->streamDownload(
                 fn() => print($pdf->output()),
                 $invoice->invoice_number . '.pdf'
