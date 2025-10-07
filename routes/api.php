@@ -21,7 +21,6 @@ use App\Http\Controllers\Api\{
 };
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
-use App\Repositories\OrderRepository;
 
 // Public routes
 Route::prefix('auth')->group(function () {
@@ -91,14 +90,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('invoice-items', InvoiceItemController::class);
 
     // System configurations
-    Route::prefix('config')->group(function () {
-        Route::apiResource('order-statuses', OrderStatusController::class);
-        Route::apiResource('delivery-types', DeliveryTypeController::class);
-        Route::apiResource('package-types', PackageTypeController::class);
-        Route::apiResource('payment-methods', PaymentMethodController::class);
-        Route::apiResource('extra-services', ExtraServiceController::class);
-        Route::apiResource('order-sources', OrderSourceController::class);
-    });
+    Route::apiResource('order-statuses', OrderStatusController::class);
+    Route::apiResource('delivery-types', DeliveryTypeController::class);
+    Route::apiResource('package-types', PackageTypeController::class);
+    Route::apiResource('payment-methods', PaymentMethodController::class);
+    Route::apiResource('extra-services', ExtraServiceController::class);
+    Route::apiResource('order-sources', OrderSourceController::class);
 
     // Logs
     Route::prefix('logs')->group(function () {

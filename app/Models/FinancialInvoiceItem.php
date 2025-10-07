@@ -44,4 +44,9 @@ class FinancialInvoiceItem extends Model
     {
         return $this->belongsTo(Order::class);
     }
+
+    public function extraService()
+    {
+        return $this->belongsTo(\App\Models\ExtraService::class, 'extra_service_id');
+    }
 }
