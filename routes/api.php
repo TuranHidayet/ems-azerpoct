@@ -80,10 +80,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::apiResource('/', RoleController::class)->parameters(['' => 'role']);
         Route::post('{role}/assign-permission', [RoleController::class, 'assignPermissions']);
     });
-    Route::apiResource('permissions', PermissionController::class)->parameters([
-        'permissions' => 'permission'  
-    ]);
-    
+    Route::apiResource('permissions', PermissionController::class);
+
     // Invoice management
     Route::prefix('invoices')->group(function () {
         Route::apiResource('/', InvoiceController::class)->parameters(['' => 'invoice']);
