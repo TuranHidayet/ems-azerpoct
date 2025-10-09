@@ -39,7 +39,7 @@ class Order extends Model
         'dimensions',
 
         // payment
-        'payment_method',
+        'payment_method_id',
         'price',
 
         // extras

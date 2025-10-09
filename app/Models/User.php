@@ -97,12 +97,17 @@ class User extends Authenticatable implements MustVerifyEmail
     public function invoices()
     {
         return $this->hasManyThrough(
-            Invoice::class,  
-            Order::class,     
-            'user_id',      
-            'order_id',   
-            'id',      
-            'id'  
+            Invoice::class,
+            Order::class,
+            'user_id',
+            'order_id',
+            'id',
+            'id'
         );
+    }
+
+    public function scopeAdmins($query)
+    {
+        return $query->where('role_id', 1);
     }
 }
