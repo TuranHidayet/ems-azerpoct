@@ -45,13 +45,13 @@ class UpdateOrderRequest extends FormRequest
             'receiver_apartment' => 'sometimes|nullable|string|max:10',
 
             // shipment
-            'delivery_type' => 'sometimes|integer|exists:delivery_types,id',
-            'package_type'  => 'sometimes|integer|exists:package_types,id',
+            'delivery_type_id' => 'sometimes|integer|exists:delivery_types,id',
+            'package_type_id'  => 'sometimes|integer|exists:package_types,id',
             'weight' => 'sometimes|nullable|numeric|min:0',
             'dimensions' => 'sometimes|nullable|string|max:255',
 
             // payment
-            'payment_method' => 'sometimes|integer|exists:payment_methods,id',
+            'payment_method_id' => 'sometimes|integer|exists:payment_methods,id',
             'price' => 'sometimes|numeric|min:0',
 
             // extras

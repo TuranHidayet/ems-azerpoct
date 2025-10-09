@@ -15,7 +15,6 @@ class StorePackageTypeRequest extends FormRequest
     {
         return [
             'name'        => 'required|string|max:255',
-            'key'         => 'required|string|max:100|unique:package_types,key',
             'description' => 'nullable|string',
         ];
     }

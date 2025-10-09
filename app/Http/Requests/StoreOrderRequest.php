@@ -45,8 +45,8 @@ class StoreOrderRequest extends FormRequest
             'receiver_apartment' => 'nullable|string|max:10',
 
             // shipment
-            'delivery_type' => 'required|integer|exists:delivery_types,id',
-            'package_type'  => 'required|integer|exists:package_types,id',
+            'delivery_type_id' => 'required|exists:delivery_types,id',
+            'package_type_id'  => 'required|exists:package_types,id',
             'weight' => 'nullable|numeric|min:0',
             'dimensions' => 'nullable|string|max:255',
 

@@ -22,7 +22,7 @@ class UserController extends Controller
         $cacheKey = "users_" . md5(json_encode($filters)) . "_perPage_{$perPage}";
 
         $users = Cache::remember($cacheKey, 60, function () use ($filters, $perPage) {
-            $filters['per_page'] = $perPage; 
+            $filters['per_page'] = $perPage;
             return (new UserFilterService())->filter($filters);
         });
 
@@ -97,6 +97,27 @@ class UserController extends Controller
         ]);
     }
 
+    public function adminUsers()
+    {
+        $admins = User::admins()->get();
+
+        return response()->json([
+            'message' => 'Adminlər uğurla göstərildi',
+            'status' => true,
+            'data' => $admins
+        ]);
+    }
+
+    public function getCouriers()
+    {
+        $couriers = User::couriers()->get();
+
+        return response()->json([
+            'status' => true,
+            'data' => $couriers
+        ]);
+    }
+
 
     public function destroy($id)
     {
@@ -116,10 +137,10 @@ class UserController extends Controller
 
     public function restore($id)
     {
-        // Global scope var, ona görə onu bypass edirik
+
         $user = User::withoutGlobalScope('not_deleted')->findOrFail($id);
 
-        // User və bağlı order-lərin is_deleted = 0 edirik
+
         $user->update(['is_deleted' => 0]);
         $user->orders()->withoutGlobalScope('not_deleted')->update(['is_deleted' => 0]);
 
