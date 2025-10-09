@@ -23,7 +23,11 @@ class ConsoleServiceProvider extends ServiceProvider
         $this->app->booted(function () {
             $schedule = $this->app->make(Schedule::class);
 
-            $schedule->command('invoices:mark-overdue')->dailyAt('11:00')->appendOutputTo(storage_path('logs/invoices.log'));;
+            $schedule->command('invoices:mark-overdue')
+            ->dailyAt('10:00')
+            ->appendOutputTo(storage_path('logs/invoices.log'));;
+
+          
         });
     }
 }

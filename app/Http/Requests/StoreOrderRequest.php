@@ -51,7 +51,7 @@ class StoreOrderRequest extends FormRequest
             'dimensions' => 'nullable|string|max:255',
 
             // payment
-            'payment_method' => 'required|integer|exists:payment_methods,id',
+            'payment_method_id' => 'required|exists:payment_methods,id',
             'price' => 'required|numeric|min:0',
 
             // extras

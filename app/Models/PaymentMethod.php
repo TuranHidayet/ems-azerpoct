@@ -11,4 +11,9 @@ class PaymentMethod extends Model
         'key',
         'description',
     ];
+
+    public function orders()
+    {
+        return $this->hasMany(Order::class);
+    }
 }

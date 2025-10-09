@@ -260,6 +260,33 @@ class FinancialInvoiceController extends Controller
             ], 400);
         }
 
+        // --- Bütün məlumatları hazırlayırıq ---
+        $rows = [];
+        $grouped = $invoice->items->groupBy('order_id');
+
+        foreach ($grouped as $orderId => $items) {
+            $mainService = $items->firstWhere('service_type', '!=', 'extra');
+            $extraServices = $items->where('service_type', 'extra');
+
+            if ($mainService) {
+                $rows[] = [
+                    'Xidmət' => $mainService->description,
+                    'Məbləğ (AZN)' => number_format($mainService->amount_with_vat, 2),
+                ];
+            }
+
+            if ($extraServices->count() > 0) {
+                $names = $extraServices->pluck('description')->implode(', ');
+                $sum = $extraServices->sum('amount_with_vat');
+
+                $rows[] = [
+                    'Xidmət' => "Əlavə xidmətlər ($names)",
+                    'Məbləğ (AZN)' => number_format($sum, 2),
+                ];
+            }
+        }
+
+        // --- PDF formatı ---
         if ($format === 'pdf') {
             $html = '
         <html lang="az">
@@ -294,34 +321,18 @@ class FinancialInvoiceController extends Controller
             $html .= '<p><strong>Dövür:</strong> ' . e($invoice->period_start) . ' - ' . e($invoice->period_end) . '</p>';
             $html .= '<br><table><tr><th>Xidmət</th><th>Məbləğ (AZN)</th></tr>';
 
-            $grouped = $invoice->items->groupBy('order_id');
-
-            foreach ($grouped as $orderId => $items) {
-                $mainService = $items->firstWhere('service_type', '!=', 'extra');
-                $extraServices = $items->where('service_type', 'extra');
-
-                if ($mainService) {
-                    $html .= '<tr>
-                    <td>' . e($mainService->description) . '</td>
-                    <td>' . number_format($mainService->amount_with_vat, 2) . '</td>
-                </tr>';
-                }
-
-                if ($extraServices->count() > 0) {
-                    $names = $extraServices->pluck('description')->implode(', ');
-                    $sum = $extraServices->sum('amount_with_vat');
-
-                    $html .= '<tr>
-                    <td><em>Əlavə xidmətlər (' . e($names) . ')</em></td>
-                    <td>' . number_format($sum, 2) . '</td>
-                </tr>';
-                }
+            foreach ($rows as $row) {
+                $html .= '<tr>
+                <td>' . e($row['Xidmət']) . '</td>
+                <td>' . e($row['Məbləğ (AZN)']) . '</td>
+            </tr>';
             }
 
             $html .= '<tr>
             <td style="text-align:right;"><strong>Cəmi:</strong></td>
             <td><strong>' . number_format($invoice->total_with_vat, 2) . ' AZN</strong></td>
         </tr>';
+
             $html .= '</table></body></html>';
 
             $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadHTML($html)->setPaper('a4', 'portrait');
@@ -331,8 +342,9 @@ class FinancialInvoiceController extends Controller
             );
         }
 
+        // --- Excel formatı ---
         if ($format === 'excel') {
-            return Excel::download(new FinancialInvoiceExport($invoice), $invoice->invoice_number . '.xlsx');
+            return Excel::download(new \App\Exports\FinancialInvoiceExport($invoice, $rows), $invoice->invoice_number . '.xlsx');
         }
     }
 }
