@@ -69,6 +69,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // User management
     Route::prefix('users')->group(function () {
+        Route::get('/admins', [UserController::class, 'adminUsers']);
+        Route::get('/couriers', [UserController::class, 'getCouriers']);
         Route::apiResource('/', UserController::class)->parameters(['' => 'user']);
         Route::post('{id}/assign-role', [UserController::class, 'assignRole']);
         Route::get('{id}/invoices', [UserController::class, 'invoices']);

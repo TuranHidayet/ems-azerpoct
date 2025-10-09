@@ -8,7 +8,6 @@ class PackageType extends Model
 {
     protected $fillable = [
         'name',
-        'key',
         'description',
     ];
 }

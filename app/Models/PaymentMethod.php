@@ -8,7 +8,6 @@ class PaymentMethod extends Model
 {
     protected $fillable = [
         'name',
-        'key',
         'description',
     ];
 

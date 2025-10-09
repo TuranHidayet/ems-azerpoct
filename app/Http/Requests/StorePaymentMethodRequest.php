@@ -23,7 +23,6 @@ class StorePaymentMethodRequest extends FormRequest
     {
          return [
             'name' => 'required|string|max:255|unique:payment_methods,name',
-            'key' => 'required|string|max:255|unique:payment_methods,key',
             'description' => 'nullable|string',
         ];
     }

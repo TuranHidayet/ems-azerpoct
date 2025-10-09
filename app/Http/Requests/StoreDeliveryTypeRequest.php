@@ -15,7 +15,6 @@ class StoreDeliveryTypeRequest extends FormRequest
     {
         return [
             'name'        => 'required|string|max:255',
-            'key'         => 'required|string|max:100|unique:delivery_types,key',
             'description' => 'nullable|string',
             'is_active'   => 'boolean',
         ];

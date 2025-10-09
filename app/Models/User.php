@@ -110,4 +110,9 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $query->where('role_id', 1);
     }
+
+    public function scopeCouriers($query)
+    {
+        return $query->where('role_id', 2); 
+    }
 }

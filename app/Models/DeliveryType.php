@@ -8,7 +8,6 @@ class DeliveryType extends Model
 {
     protected $fillable = [
         'name',
-        'key',
         'description',
         'is_active',
     ];
