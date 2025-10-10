@@ -6,15 +6,17 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\LogEntry;
 use App\Services\ActivityLogger;
+use App\Http\Resources\LogResource;
 
 class LogController extends Controller
 {
-    protected $logger;
+    protected ActivityLogger $logger;
 
     public function __construct(ActivityLogger $logger)
     {
         $this->logger = $logger;
     }
+
 
     public function index(Request $request)
     {
@@ -36,11 +38,18 @@ class LogController extends Controller
             $query->where('model_id', $request->model_id);
         }
 
-        $logs = $query->orderBy('created_at', 'desc')->paginate($request->get('per_page', 20));
+        if ($request->filled('type')) {
+            $query->where('type', $request->type);
+        }
 
-        return response()->json($logs);
+        $logs = $query
+            ->orderByDesc('created_at')
+            ->paginate($request->get('per_page', 20));
+
+        return LogResource::collection($logs);
     }
 
+ 
     public function store(Request $request)
     {
         $data = $request->validate([
@@ -50,14 +59,14 @@ class LogController extends Controller
             'model_id' => 'nullable|string',
             'payload' => 'nullable|array',
             'changes' => 'nullable|array',
-            'tags' => 'nullable|string'
+            'tags' => 'nullable|string',
+            'description' => 'nullable|string',
         ]);
 
         $this->logger->log($data);
 
         return response()->json([
-            'message' => 'Log successfully created',
-            'data' => $data
+            'message' => 'Log uğurla yaradıldı.',
         ], 201);
     }
 }
