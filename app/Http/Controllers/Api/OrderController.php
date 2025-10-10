@@ -85,32 +85,35 @@ class OrderController extends Controller
             if ($request->filled('user_code')) {
                 $user = User::where('user_code', $request->user_code)->firstOrFail();
 
-                $data['company_name']    = $user->company_name ?? null;
                 $data['sender_name']     = $user->name;
                 $data['sender_phone']    = $user->phone;
                 $data['sender_email']    = $user->email;
-                $data['sender_address']  = $user->address ?? null;
-                $data['sender_building'] = $user->building ?? null;
-                $data['sender_floor']    = $user->floor ?? null;
-                $data['sender_apartment'] = $user->apartment ?? null;
+                $data['sender_address']  = $user->address;
+                $data['sender_building'] = $user->building;
+                $data['sender_floor']    = $user->floor;
+                $data['sender_apartment'] = $user->apartment;
+                $data['company_name']    = $user->type === 'corporate' ? $user->name : null;
 
                 $data['user_id'] = $user->id;
-            } elseif ($request->filled('company_name')) {
+            } else {
+                $isCorporate = $request->filled('company_name');
+
                 $user = User::firstOrCreate(
                     ['email' => $data['sender_email']],
                     [
-                        'name' => $data['sender_name'],
-                        'phone' => $data['sender_phone'],
-                        'password' => bcrypt(Str::random(10)),
-                        'company_name' => $data['company_name'],
-                        'address' => $data['sender_address'] ?? null,
-                        'building' => $data['sender_building'] ?? null,
-                        'floor' => $data['sender_floor'] ?? null,
-                        'apartment' => $data['sender_apartment'] ?? null,
+                        'name'       => $isCorporate ? $data['company_name'] : $data['sender_name'],
+                        'phone'      => $data['sender_phone'],
+                        'password'   => bcrypt(Str::random(10)),
+                        'type'       => $isCorporate ? 'corporate' : 'individual',
+                        'address'    => $data['sender_address'] ?? null,
+                        'building'   => $data['sender_building'] ?? null,
+                        'floor'      => $data['sender_floor'] ?? null,
+                        'apartment'  => $data['sender_apartment'] ?? null,
                     ]
                 );
 
                 $data['user_id'] = $user->id;
+                $data['company_name'] = $user->type === 'corporate' ? $user->name : null;
             }
 
             $status = OrderStatus::where('key', 'new')->firstOrFail();
@@ -128,9 +131,7 @@ class OrderController extends Controller
 
             $order = Order::create($data);
 
-
-            $perPageOptions = [15, 20, 50];
-            foreach ($perPageOptions as $perPage) {
+            foreach ([15, 20, 50] as $perPage) {
                 Cache::forget("orders_perPage_{$perPage}");
             }
 
@@ -145,13 +146,15 @@ class OrderController extends Controller
                 'message' => 'Sifariş uğurla yaradıldı',
                 'data' => [
                     'order' => $order->load(['status', 'source', 'extraServices']),
-                    'user_code' => $user->user_code,
+                    'user_code' => $user->user_code ?? null,
                 ],
             ], 201);
         } finally {
             $lock->release();
         }
     }
+
+
 
 
     public function update(UpdateOrderRequest $request, $id)
@@ -170,16 +173,15 @@ class OrderController extends Controller
         $validated = $request->validated();
         $order->update($validated);
 
-        $perPageOptions = [15, 20, 50];
-        foreach ($perPageOptions as $perPage) {
+        if (!empty($validated['extra_services'])) {
+            $order->extraServices()->sync($validated['extra_services']);
+        }
+
+        foreach ([15, 20, 50] as $perPage) {
             Cache::forget("orders_perPage_{$perPage}");
         }
 
-        if ($request->has('extra_services')) {
-            $order->extraServices()->sync($request->extra_services);
-        }
-
-        Log::info("Sifariş yeniləndi: #{$id}");
+        Log::info("Sifariş yeniləndi: #{$id}", $validated);
 
         return response()->json([
             'status' => true,
@@ -187,6 +189,7 @@ class OrderController extends Controller
             'data' => $order->load(['status', 'extraServices'])
         ]);
     }
+
 
     public function updateDelivery(UpdateDeliveryRequest $request, $id)
     {
@@ -235,13 +238,13 @@ class OrderController extends Controller
 
     public function updateStatus(Request $request, Order $order)
     {
-        $oldStatus = $order->status?->key;
+        $oldStatus = $order->status?->key; 
 
         $validated = $request->validate([
-            'status_key' => 'required|string|exists:order_statuses,key'
+            'status_id' => 'required|integer|exists:order_statuses,id'
         ]);
 
-        $newStatus = OrderStatus::where('key', $validated['status_key'])->firstOrFail();
+        $newStatus = OrderStatus::findOrFail($validated['status_id']);
         $order->status_id = $newStatus->id;
         $order->save();
 
@@ -260,6 +263,7 @@ class OrderController extends Controller
             'data' => $order->load('status')
         ]);
     }
+
 
     public function destroy($id)
     {

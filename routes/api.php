@@ -17,7 +17,8 @@ use App\Http\Controllers\Api\{
     InvoiceController,
     InvoiceItemController,
     LogController,
-    FinancialInvoiceController
+    FinancialInvoiceController,
+    SettingController
 };
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
@@ -71,6 +72,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('users')->group(function () {
         Route::get('/admins', [UserController::class, 'adminUsers']);
         Route::get('/couriers', [UserController::class, 'getCouriers']);
+        Route::get('/corporates', [UserController::class, 'getCorporates']);
+        Route::get('/individuals', [UserController::class, 'getIndividuals']);
         Route::apiResource('/', UserController::class)->parameters(['' => 'user']);
         Route::post('{id}/assign-role', [UserController::class, 'assignRole']);
         Route::get('{id}/invoices', [UserController::class, 'invoices']);
@@ -103,6 +106,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('logs')->group(function () {
         Route::get('/', [LogController::class, 'index']);
         Route::post('/', [LogController::class, 'store']);
+    });
+
+    // Settings
+    Route::prefix('settings')->group(function () {
+        Route::get('/', [SettingController::class, 'index']);
+        Route::post('/', [SettingController::class, 'update']);
+        Route::delete('/{key}', [SettingController::class, 'destroy']);
     });
 
     Route::prefix('financial-invoices')->group(function () {

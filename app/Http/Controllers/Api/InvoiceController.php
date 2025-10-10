@@ -11,7 +11,6 @@ use Illuminate\Support\Facades\Log;
 
 class InvoiceController extends Controller
 {
-    // Bütün qaimələr
     public function index()
     {
         $invoices = Invoice::with('order', 'items')->get();
@@ -22,7 +21,6 @@ class InvoiceController extends Controller
         ]);
     }
 
-    // Yeni qaimə yarat
     public function store(StoreInvoiceRequest $request)
     {
         try {
@@ -33,7 +31,6 @@ class InvoiceController extends Controller
             $nextNumber = $lastInvoice ? $lastInvoice->id + 1 : 1;
             $invoiceNumber = 'EMS-' . $date . '-' . str_pad($nextNumber, 4, '0', STR_PAD_LEFT);
 
-            // Unikal barkod yaradılması
             do {
                 $barcode = str_pad(rand(0, 999999999999), 12, '0', STR_PAD_LEFT);
             } while (Invoice::where('barcode', $barcode)->exists());
@@ -63,7 +60,6 @@ class InvoiceController extends Controller
         }
     }
 
-    // Müəyyən qaiməni göstər
     public function show($id)
     {
         $invoice = Invoice::with('order', 'items')->find($id);
@@ -83,7 +79,6 @@ class InvoiceController extends Controller
         ]);
     }
 
-    // Qaiməni redaktə et
     public function update(UpdateInvoiceRequest $request, $id)
     {
         $invoice = Invoice::find($id);
@@ -99,7 +94,6 @@ class InvoiceController extends Controller
         try {
             $data = $request->validated();
 
-            // Əgər işlənmiş kimi göndərilirsə → vaxt set olunsun
             if (isset($data['is_processed'])) {
                 if ($data['is_processed']) {
                     $data['processed_at'] = now();
@@ -128,7 +122,6 @@ class InvoiceController extends Controller
         }
     }
 
-    // Qaiməni işlənmiş kimi qeyd et (əlavə metod)
     public function markAsProcessed($id)
     {
         $invoice = Invoice::find($id);
@@ -151,7 +144,6 @@ class InvoiceController extends Controller
         ]);
     }
 
-    // Qaiməni sil
     public function destroy($id)
     {
         $invoice = Invoice::find($id);
