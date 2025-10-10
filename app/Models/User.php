@@ -23,6 +23,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'password',
         'role_id',
         'is_deleted',
+        'type',
     ];
 
     protected $hidden = [
@@ -83,14 +84,11 @@ class User extends Authenticatable implements MustVerifyEmail
         parent::boot();
 
         static::creating(function ($user) {
-            $lastUser = self::whereNotNull('user_code')->orderBy('id', 'desc')->first();
-            $lastCode = $lastUser?->user_code;
-            $nextNumber = $lastCode && preg_match('/U(\d+)/', $lastCode, $matches) ? (int)$matches[1] + 1 : 1;
-            $user->user_code = 'U' . str_pad($nextNumber, 5, '0', STR_PAD_LEFT);
-        });
-
-        static::addGlobalScope('not_deleted', function (Builder $builder) {
-            $builder->where('is_deleted', 0);
+            if (!$user->user_code) {
+                $prefix = $user->type === 'corporate' ? 'CORP' : 'IND';
+                $maxId = User::where('type', $user->type)->max('id') + 1;
+                $user->user_code = $prefix . '-' . str_pad($maxId, 6, '0', STR_PAD_LEFT);
+            }
         });
     }
 
@@ -113,6 +111,16 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function scopeCouriers($query)
     {
-        return $query->where('role_id', 2); 
+        return $query->where('role_id', 2);
+    }
+
+    public function scopeIndividuals(Builder $query)
+    {
+        return $query->where('type', 'individual');
+    }
+
+    public function scopeCorporates(Builder $query)
+    {
+        return $query->where('type', 'corporate');
     }
 }

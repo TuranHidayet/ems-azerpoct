@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Log;
 
 class InvoiceItemController extends Controller
 {
-    // Bütün invoice item-lar
+    
     public function index()
     {
         $items = InvoiceItem::with('invoice.order')->get();
@@ -21,7 +21,7 @@ class InvoiceItemController extends Controller
         ]);
     }
 
-    // Yeni invoice item əlavə et
+
     public function store(StoreInvoiceItemRequest $request)
     {
         try {
@@ -49,7 +49,7 @@ class InvoiceItemController extends Controller
     }
 
 
-    // Müəyyən item-i göstər
+
     public function show($id)
     {
         $item = InvoiceItem::with('invoice.order')->find($id);
@@ -69,7 +69,7 @@ class InvoiceItemController extends Controller
         ]);
     }
 
-    // Item-i redaktə et
+
     public function update(UpdateInvoiceItemRequest $request, $id)
     {
         $item = InvoiceItem::find($id);
@@ -102,7 +102,7 @@ class InvoiceItemController extends Controller
         }
     }
 
-    // Item-i sil
+
     public function destroy($id)
     {
         $item = InvoiceItem::find($id);

@@ -118,6 +118,26 @@ class UserController extends Controller
         ]);
     }
 
+    public function getCorporates()
+    {
+        $corporates = User::corporates()->get();
+
+        return response()->json([
+            'status' => true,
+            'data' => $corporates
+        ]);
+    }
+
+    public function getIndividuals()
+    {
+        $individuals = User::individuals()->get();
+
+        return response()->json([
+            'status' => true,
+            'data' => $individuals
+        ]);
+    }
+
 
     public function destroy($id)
     {

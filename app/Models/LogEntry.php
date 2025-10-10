@@ -17,6 +17,7 @@ class LogEntry extends Model
         'action',
         'model',
         'model_id',
+        'description',
         'ip',
         'user_agent',
         'route',
