@@ -121,4 +121,11 @@ class Order extends Model
             $builder->where('is_deleted', 0);
         });
     }
+
+
+    public function getTotalAmountAttribute()
+    {
+        $extraTotal = $this->extraServices->sum('price');
+        return $this->price + $extraTotal;
+    }
 }
