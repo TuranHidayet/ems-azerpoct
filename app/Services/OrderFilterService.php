@@ -32,13 +32,13 @@ class OrderFilterService
         }
 
         // Delivery type filter
-        if (!empty($filters['delivery_type'])) {
-            $query->where('delivery_type', $filters['delivery_type']);
+        if (!empty($filters['delivery_type_id'])) {
+            $query->where('delivery_type_id', $filters['delivery_type_id']);
         }
 
         // Package type filter
-        if (!empty($filters['package_type'])) {
-            $query->where('package_type', $filters['package_type']);
+        if (!empty($filters['package_type_id'])) {
+            $query->where('package_type_id', $filters['package_type_id']);
         }
 
         // Payment method filter

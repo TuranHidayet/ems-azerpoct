@@ -33,8 +33,8 @@ class Order extends Model
         'receiver_apartment',
 
         // shipment
-        'delivery_type',
-        'package_type',
+        'delivery_type_id',
+        'package_type_id',
         'weight',
         'dimensions',
 
