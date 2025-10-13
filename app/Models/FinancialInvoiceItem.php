@@ -9,6 +9,7 @@ class FinancialInvoiceItem extends Model
     protected $fillable = [
         'financial_invoice_id',
         'order_id',
+        'extra_service_id',
         'service_type',
         'description',
         'from_name',
