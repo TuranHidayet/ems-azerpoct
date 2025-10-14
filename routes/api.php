@@ -18,7 +18,8 @@ use App\Http\Controllers\Api\{
     InvoiceItemController,
     LogController,
     FinancialInvoiceController,
-    SettingController
+    SettingController,
+    PaymentController
 };
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
@@ -31,6 +32,12 @@ Route::prefix('auth')->group(function () {
     Route::post('register/phone', [AuthController::class, 'registerWithPhone']);
     Route::post('send-otp', [AuthController::class, 'sendOtp']);
     Route::post('verify-otp', [AuthController::class, 'verifyOtp']);
+
+    Route::post('/payment/create', [PaymentController::class, 'create']);
+    Route::post('/payment/callback', [PaymentController::class, 'callback']);
+
+    // Route::post('/payments/initiate', [PaymentController::class, 'initiate'])->name('payments.initiate');
+    // Route::post('/payments/callback', [PaymentController::class, 'callback'])->name('payments.callback');
 });
 
 // Protected routes

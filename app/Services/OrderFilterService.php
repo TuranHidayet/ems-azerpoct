@@ -14,39 +14,46 @@ class OrderFilterService
      */
     public function filter(array $filters)
     {
-        $query = Order::query();
+        $query = Order::with([
+            'user:id,name',
+            'courier:id,name',
+            'deliveryType:id,name',
+            'packageType:id,name',
+            'paymentMethod:id,name',
+            'status:id,title'
+        ]);
 
-        // Status filter
+
         if (!empty($filters['status_id'])) {
             $query->where('status_id', $filters['status_id']);
         }
 
-        // User filter
+
         if (!empty($filters['user_id'])) {
             $query->where('user_id', $filters['user_id']);
         }
 
-        // Courier filter
+
         if (!empty($filters['courier_id'])) {
             $query->where('courier_id', $filters['courier_id']);
         }
 
-        // Delivery type filter
+
         if (!empty($filters['delivery_type_id'])) {
             $query->where('delivery_type_id', $filters['delivery_type_id']);
         }
 
-        // Package type filter
+
         if (!empty($filters['package_type_id'])) {
             $query->where('package_type_id', $filters['package_type_id']);
         }
 
-        // Payment method filter
+
         if (!empty($filters['payment_method_id'])) {
             $query->where('payment_method_id', $filters['payment_method_id']);
         }
 
-        // Price filter
+
         if (!empty($filters['price_min'])) {
             $query->where('price', '>=', $filters['price_min']);
         }
@@ -55,7 +62,7 @@ class OrderFilterService
             $query->where('price', '<=', $filters['price_max']);
         }
 
-        // Delivery date filter
+
         if (!empty($filters['delivery_date_from'])) {
             $query->whereDate('delivery_date', '>=', $filters['delivery_date_from']);
         }
@@ -64,7 +71,22 @@ class OrderFilterService
             $query->whereDate('delivery_date', '<=', $filters['delivery_date_to']);
         }
 
-        // Keyword search
+        if (!empty($filters['company_name'])) {
+            $query->where('company_name', 'like', '%' . $filters['company_name'] . '%');
+        }
+
+        if (!empty($filters['sender_name'])) {
+            $query->where('sender_name', 'like', '%' . $filters['sender_name'] . '%');
+        }
+
+        if (!empty($filters['receiver_name'])) {
+            $query->where('receiver_name', 'like', '%' . $filters['receiver_name'] . '%');
+        }
+
+        if (!empty($filters['barcode'])) {
+            $query->where('barcode', 'like', '%' . $filters['barcode'] . '%');
+        }
+
         if (!empty($filters['keyword'])) {
             $query->where(function ($q) use ($filters) {
                 $q->where('company_name', 'like', '%' . $filters['keyword'] . '%')
@@ -75,7 +97,7 @@ class OrderFilterService
 
 
 
-        // Promo code filter
+
         if (!empty($filters['promo_code'])) {
             $query->where('promo_code', $filters['promo_code']);
         }
@@ -86,12 +108,12 @@ class OrderFilterService
             });
         }
 
-        // Sorting
+
         $sortField = $filters['sort_field'] ?? 'created_at';
         $sortDirection = $filters['sort_direction'] ?? 'desc';
         $query->orderBy($sortField, $sortDirection);
 
-        // Pagination
+
         $perPage = $filters['per_page'] ?? 20;
         return $query->paginate($perPage);
     }
