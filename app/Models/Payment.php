@@ -9,11 +9,21 @@ class Payment extends Model
 {
     protected $fillable = [
         'order_id',
+        'merchant_order_id',
         'payment_method_id',
         'payment_status_id',
         'amount',
+        'currency',
         'transaction_id',
-        'paid_at'
+        'paid_at',
+        'meta',
+    ];
+
+ 
+    protected $casts = [
+        'meta' => 'array',    
+        'paid_at' => 'datetime',
+        'amount' => 'decimal:2'
     ];
 
     public function order(): BelongsTo

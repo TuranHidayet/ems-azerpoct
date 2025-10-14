@@ -8,88 +8,70 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentStatus;
 use App\Services\Payments\PortmanatPaymentService;
+use Illuminate\Container\Attributes\Log;
 
 class PaymentController extends Controller
 {
-    protected $service;
+    protected $kapital;
 
-    public function __construct(PortmanatPaymentService $service)
+    public function __construct(\App\Services\Payments\KapitalService $kapital)
     {
-        $this->service = $service;
+        $this->kapital = $kapital;
     }
 
-    /**
-     * Ödənişi başlat
-     */
-    public function initiate(Request $request)
+    public function create(Request $request)
     {
-        $request->validate([
-            'order_id' => 'required|exists:orders,id',
-            'payment_method_id' => 'required|exists:payment_methods,id'
-        ]);
-
-        $order = Order::with('extraServices')->findOrFail($request->order_id);
-
-        $amount = $order->price + $order->extraServices->sum('price');
-        if ($amount <= 0) {
-            return response()->json([
-                'status' => false,
-                'message' => 'Order-un total_amount hesablanmayıb',
-                'data' => null
-            ], 422);
-        }
-
-        $status = PaymentStatus::where('key', 'pending')->firstOrFail();
-
+        // 1) order və ya payment yaradılır
         $payment = Payment::create([
-            'order_id' => $order->id,
-            'amount' => $amount,
-            'payment_method_id' => $request->payment_method_id,
-            'payment_status_id' => $status->id,
+            'order_id' => $request->order_id,
+            'merchant_order_id' => 'ORD-' . time() . rand(100, 999),
+            'amount' => $request->amount,
+            'currency' => 'AZN',
+            'status' => 'pending'
         ]);
 
-        $response = $this->service->createPayment($payment);
+        // 2) banka sorgu atıb redirect məlumatı alırıq
+        $data = $this->kapital->createPayment($payment);
 
-        return response()->json([
-            'status' => true,
-            'message' => 'Ödəniş başlatıldı',
-            'data' => $response
-        ]);
+        // 3) redirect url bankdan gəlirsə istifadəçini ora yönləndir
+        return redirect()->away($data['redirect_url']);
     }
 
-    /**
-     * Callback URL
-     */
+    // Bankın callback endpoint-i
     public function callback(Request $request)
     {
-        $payment = $this->service->verifyPayment($request);
+        $data = $request->all();
 
-        if (!$payment) {
-            return response()->json([
-                'status' => false,
-                'message' => 'Ödəniş tapılmadı və ya uğursuz oldu',
-                'data' => null
-            ], 404);
+        // 1) verify signature
+        if (! $this->kapital->verifyCallback($data)) {
+            Log::warning('Kapital callback signature mismatch', $data);
+            return response('Signature invalid', 400);
         }
 
-        $paymentStatus = $payment->paymentStatus;
+        // 2) transaction id və merchant_order_id ilə payment tap
+        $payment = Payment::where('merchant_order_id', $data['merchant_order_id'])->first();
+        if (! $payment) {
+            Log::error('Kapital callback: payment not found', $data);
+            return response('Payment not found', 404);
+        }
 
-        if ($paymentStatus && $paymentStatus->key === 'paid') {
-            return response()->json([
-                'status' => true,
-                'message' => 'Ödəniş təsdiqləndi',
-                'data' => [
-                    'order_id' => $payment->order_id,
-                    'payment_status_id' => $payment->payment_status_id,
-                    'paid_at' => $payment->paid_at
-                ]
+        // 3) status-a görə update et
+        if ($data['status'] === 'paid') {
+            $payment->update([
+                'status' => 'paid',
+                'transaction_id' => $data['transaction_id'] ?? null,
+                'paid_at' => now(),
+                'meta' => $data
+            ]);
+            // sifarişi də update et, email göndər, stock update və s.
+        } else {
+            $payment->update([
+                'status' => 'failed',
+                'meta' => $data
             ]);
         }
 
-        return response()->json([
-            'status' => false,
-            'message' => 'Ödəniş uğursuz oldu',
-            'data' => null
-        ]);
+        // 4) bankın tələb etdiyi response formatı ilə cavab ver
+        return response('OK', 200);
     }
 }
