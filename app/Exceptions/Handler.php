@@ -22,7 +22,17 @@ class Handler extends ExceptionHandler
     public function register(): void
     {
         $this->reportable(function (Throwable $e) {
-            //
+            app(\App\Services\ActivityLogger::class)->log([
+                'level' => 'error',
+                'type' => 'exception',
+                'action' => 'failed',
+                'description' => $e->getMessage(),
+                'payload' => [
+                    'file' => $e->getFile(),
+                    'line' => $e->getLine(),
+                    'trace' => $e->getTraceAsString(),
+                ],
+            ]);
         });
     }
 

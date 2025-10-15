@@ -154,8 +154,7 @@ class OrderController extends Controller
         }
     }
 
-
-
+    
 
     public function update(UpdateOrderRequest $request, $id)
     {
