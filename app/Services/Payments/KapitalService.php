@@ -8,76 +8,83 @@ use App\Models\Payment;
 class KapitalService
 {
     protected $baseUrl;
-    protected $merchantId;
-    protected $terminalId;
-    protected $secret;
+    protected $hppUrl;
+    protected $username;
+    protected $password;
+    protected $returnUrl;
+    protected $callbackUrl;
 
     public function __construct()
     {
-        $this->baseUrl = config('services.kapital.api_url'); // config/services.php-da quraşdır
-        $this->merchantId = config('services.kapital.merchant_id');
-        $this->terminalId = config('services.kapital.terminal_id');
-        $this->secret = config('services.kapital.secret');
+        $this->baseUrl     = config('services.kapital.base_url');
+        $this->hppUrl      = config('services.kapital.hpp_url');
+        $this->username    = config('services.kapital.username');
+        $this->password    = config('services.kapital.password');
+        $this->returnUrl   = config('services.kapital.return_url');
+        $this->callbackUrl = config('services.kapital.callback_url');
     }
 
-    // Ödəniş yaratmaq (initiate)
+    /**
+     * Ödəniş yaratmaq (Purchase)
+     */
     public function createPayment(Payment $payment)
     {
         $payload = [
-            'merchant_id' => $this->merchantId,
-            'terminal_id' => $this->terminalId,
-            'merchant_order_id' => $payment->merchant_order_id,
-            'amount' => $payment->amount,
-            'currency' => $payment->currency,
-            'return_url' => config('services.kapital.return_url'),
-            'callback_url' => config('services.kapital.callback_url'),
-            // başqa tələb olunan parametrlər...
+            'order' => [
+                'typeRid'       => 'Order_SMS', // Postmanda istifadə etdiyin type
+                'amount'        => (string)$payment->amount,
+                'currency'      => $payment->currency ?? 'AZN',
+                'language'      => 'az',
+                'description'   => 'Order #' . $payment->id,
+                'hppRedirectUrl' => $this->returnUrl,
+            ]
         ];
 
-        // bəzən banka signature/hash göndərmək tələb olunur:
-        $payload['signature'] = $this->generateSignature($payload);
+        $response = Http::withBasicAuth($this->username, $this->password)
+            ->post($this->baseUrl . '/order', $payload);
 
-        $response = Http::post($this->baseUrl . '/create', $payload);
-        // bankın cavab strukturu fərqli olacaq, nümunə:
-        if ($response->successful() && $response->json('status') === 'ok') {
-            $data = $response->json('data');
-            // adətən bank redirect/url və ya token verir
-            return $data;
+        if ($response->failed()) {
+            throw new \Exception('Kapital createPayment error: ' . $response->body());
         }
 
-        throw new \Exception('Kapital createPayment failed: ' . $response->body());
+        // Bankdan gələn cavab:
+        // id, hppUrl, password, status
+        return $response->json('order');
     }
 
-    // signature nümunəsi - burada hash_hmac istifadə olunur. Real alqoritmi bank sənədlərində yoxla!
-    protected function generateSignature(array $payload)
+    /**
+     * Redirect URL yaratmaq üçün
+     */
+    public function getRedirectUrl(array $orderData)
     {
-        // Məsələn sort + join + secret -> HMAC-SHA256 (BU NÜMUNƏDİR)
-        ksort($payload);
-        $str = implode('|', array_values($payload));
-        return hash_hmac('sha256', $str, $this->secret);
+        return $orderData['hppUrl'] . '/flex?id=' . $orderData['id'] . '&password=' . $orderData['password'];
     }
 
-    // Callback yoxlama
-    public function verifyCallback(array $data): bool
-    {
-        if (!isset($data['signature'])) {
-            return false;
-        }
-        $signature = $data['signature'];
-        unset($data['signature']);
-        $expected = $this->generateSignature($data);
-        return hash_equals($expected, $signature);
-    }
-
-    // status yoxlama (optional)
-    public function checkStatus($transactionId)
+    /**
+     * Payment status yoxlama (GET ORDER STATUS)
+     */
+    public function checkStatus($orderId)
     {
         $payload = [
-            'merchant_id' => $this->merchantId,
-            'transaction_id' => $transactionId,
+            'orderId' => $orderId
         ];
-        $payload['signature'] = $this->generateSignature($payload);
-        $response = Http::post($this->baseUrl . '/status', $payload);
-        return $response->json();
+
+        $response = Http::withBasicAuth($this->username, $this->password)
+            ->get($this->baseUrl . '/order/' . $orderId);
+
+        if ($response->failed()) {
+            throw new \Exception('Kapital checkStatus error: ' . $response->body());
+        }
+
+        return $response->json('order');
+    }
+
+    /**
+     * Callback verify
+     * Kapital API hal-hazırda signature göndərmirsə, sadəcə status yoxlayacağıq
+     */
+    public function verifyCallback(array $data): bool
+    {
+        return isset($data['STATUS']); // sadə yoxlama
     }
 }

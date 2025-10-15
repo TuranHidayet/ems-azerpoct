@@ -20,11 +20,9 @@ class LogFilterService
             $query->where('user_id', $filters['user_id']);
         }
 
-        if (!empty($filters['role'])) {
+        if (!empty($filters['role_id'])) {
             $query->whereHas('user', function ($q) use ($filters) {
-                $q->whereHas('roles', function ($q2) use ($filters) {
-                    $q2->where('name', $filters['role']);
-                });
+                $q->where('role_id', $filters['role_id']);
             });
         }
 
