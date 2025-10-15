@@ -36,12 +36,13 @@ return [
     ],
 
     'kapital' => [
-        'api_url' => env('KAPITAL_API_URL'),
-        'merchant_id' => env('KAPITAL_MERCHANT_ID'),
-        'terminal_id' => env('KAPITAL_TERMINAL_ID'),
-        'secret' => env('KAPITAL_SECRET'),
+        'base_url'   => env('KAPITAL_BASE_URL'),
+        'hpp_url'    => env('KAPITAL_HPP_URL'),
+        'username'   => env('KAPITAL_USERNAME'),
+        'password'   => env('KAPITAL_PASSWORD'),
         'return_url' => env('KAPITAL_RETURN_URL'),
         'callback_url' => env('KAPITAL_CALLBACK_URL'),
     ],
+
 
 ];

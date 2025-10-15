@@ -35,6 +35,7 @@ Route::prefix('auth')->group(function () {
 
     Route::post('/payment/create', [PaymentController::class, 'create']);
     Route::post('/payment/callback', [PaymentController::class, 'callback']);
+    Route::get('/payment/success', [PaymentController::class, 'success']);
 
     // Route::post('/payments/initiate', [PaymentController::class, 'initiate'])->name('payments.initiate');
     // Route::post('/payments/callback', [PaymentController::class, 'callback'])->name('payments.callback');
