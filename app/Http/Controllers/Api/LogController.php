@@ -4,9 +4,9 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use App\Models\LogEntry;
 use App\Services\ActivityLogger;
 use App\Http\Resources\LogResource;
+use App\Services\LogFilterService;
 
 class LogController extends Controller
 {
@@ -18,38 +18,13 @@ class LogController extends Controller
     }
 
 
-    public function index(Request $request)
+    public function index(Request $request, LogFilterService $filterService)
     {
-        $query = LogEntry::query();
-
-        if ($request->filled('user_id')) {
-            $query->where('user_id', $request->user_id);
-        }
-
-        if ($request->filled('action')) {
-            $query->where('action', $request->action);
-        }
-
-        if ($request->filled('model')) {
-            $query->where('model', $request->model);
-        }
-
-        if ($request->filled('model_id')) {
-            $query->where('model_id', $request->model_id);
-        }
-
-        if ($request->filled('type')) {
-            $query->where('type', $request->type);
-        }
-
-        $logs = $query
-            ->orderByDesc('created_at')
-            ->paginate($request->get('per_page', 20));
-
+        $logs = $filterService->filter($request->all());
         return LogResource::collection($logs);
     }
 
- 
+
     public function store(Request $request)
     {
         $data = $request->validate([

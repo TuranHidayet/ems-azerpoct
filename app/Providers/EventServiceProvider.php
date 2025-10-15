@@ -27,6 +27,19 @@ class EventServiceProvider extends ServiceProvider
         OrderCreated::class => [
             SendOrderCreatedNotification::class,
         ],
+        
+        \Illuminate\Auth\Events\Login::class => [
+            \App\Listeners\AuthEventListener::class,
+        ],
+        \Illuminate\Auth\Events\Logout::class => [
+            \App\Listeners\AuthEventListener::class,
+        ],
+        \Illuminate\Auth\Events\Registered::class => [
+            \App\Listeners\AuthEventListener::class,
+        ],
+        \Illuminate\Auth\Events\Failed::class => [
+            \App\Listeners\AuthEventListener::class,
+        ],
     ];
 
     /**
