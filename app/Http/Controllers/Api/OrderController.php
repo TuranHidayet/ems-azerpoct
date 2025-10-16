@@ -24,21 +24,28 @@ class OrderController extends Controller
 
     public function index(Request $request)
     {
-        $perPage = $request->get('per_page', 20);
+        $perPage = $request->get('per_page', 15);
+        $page = $request->get('page', 1);
+        $filter = $request->get('filter', '');
 
-        $cacheKey = 'orders_' . md5(json_encode($request->all()));
+        $cacheKey = "orders_perPage_{$perPage}_page_{$page}_filter_" . md5($filter);
 
-        $orders = Cache::remember($cacheKey, 60, function () use ($request) {
-            $filters = $request->all();
-            return (new OrderFilterService)->filter($filters);
+        $orders = Cache::remember($cacheKey, 60, function () use ($perPage, $filter) {
+            return Order::where('is_deleted', 0)
+                ->when($filter, function ($query, $filter) {
+                    $query->where('sender_name', 'like', "%{$filter}%")
+                        ->orWhere('receiver_name', 'like', "%{$filter}%")
+                        ->orWhere('receiver_phone', 'like', "%{$filter}%");
+                })
+                ->with(['status', 'source'])
+                ->orderBy('created_at', 'desc')
+                ->paginate($perPage);
         });
 
-        Log::info("Sifarişlər cache ilə çağırıldı (filters: " . json_encode($request->all()) . ")");
-
         return response()->json([
-            'status'  => true,
-            'message' => 'Sifarişlərin siyahısı',
-            'data'    => $orders->toArray(),
+            'status' => true,
+            'message' => 'Sifarişlər siyahısı',
+            'data' => $orders
         ]);
     }
 
@@ -154,7 +161,6 @@ class OrderController extends Controller
         }
     }
 
-    
 
     public function update(UpdateOrderRequest $request, $id)
     {
@@ -237,7 +243,7 @@ class OrderController extends Controller
 
     public function updateStatus(Request $request, Order $order)
     {
-        $oldStatus = $order->status?->key; 
+        $oldStatus = $order->status?->key;
 
         $validated = $request->validate([
             'status_id' => 'required|integer|exists:order_statuses,id'
@@ -277,19 +283,60 @@ class OrderController extends Controller
             ], 404);
         }
 
-        $order->delete();
+        $order->is_deleted = 1;
+        $order->save();
 
         $perPageOptions = [15, 20, 50];
+        $allPages = range(1, 20);
+        $allFilters = [''];
+
         foreach ($perPageOptions as $perPage) {
-            Cache::forget("orders_perPage_{$perPage}");
+            foreach ($allPages as $page) {
+                foreach ($allFilters as $filter) {
+                    $cacheKey = "orders_perPage_{$perPage}_page_{$page}_filter_" . md5($filter);
+                    Cache::forget($cacheKey);
+                }
+            }
         }
 
-        Log::info("Sifariş silindi: #{$id}");
+        Log::info("Sifariş silindi (is_deleted=1): #{$id}");
 
         return response()->json([
             'status' => true,
             'message' => 'Sifariş uğurla silindi',
             'data' => null
+        ]);
+    }
+
+    public function restore($id)
+    {
+        $order = Order::withoutGlobalScope('not_deleted')->findOrFail($id);
+
+        $order->is_deleted = 0;
+        $order->save();
+
+        
+        $perPageOptions = [15, 20, 50];
+        $allPages = range(1, 20); 
+        $allFilters = [''];
+
+        foreach ($perPageOptions as $perPage) {
+            foreach ($allPages as $page) {
+                foreach ($allFilters as $filter) {
+                    $cacheKey = "orders_perPage_{$perPage}_page_{$page}_filter_" . md5($filter);
+                    Cache::forget($cacheKey);
+                }
+            }
+        }
+
+        Log::info("Sifariş bərpa edildi: #{$order->id}");
+
+        $order->refresh();
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Sifariş uğurla bərpa edildi',
+            'data' => $order
         ]);
     }
 }
