@@ -5,14 +5,33 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\OrderStatus;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class OrderStatusController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $locale = $request->query('lang', app()->getLocale());
+
+        $statuses = OrderStatus::with(['translations' => function ($q) use ($locale) {
+            $q->where('locale', $locale);
+        }])->get();
+
+        $data = $statuses->map(function ($status) use ($locale) {
+            $t = $status->translate($locale);
+            return [
+                'id' => $status->id,
+                'key' => $status->key,
+                'title' => $t->title ?? null,
+            ];
+        });
+
+        Log::info("Order statuses list olundu, lang: {$locale}");
+
         return response()->json([
+            'status' => 'success',
             'message' => 'Statuslar siyahısı',
-            'data' => OrderStatus::all()
+            'data' => $data
         ]);
     }
 
@@ -20,51 +39,87 @@ class OrderStatusController extends Controller
     {
         $validated = $request->validate([
             'key' => 'required|string|max:50|unique:order_statuses,key',
-            'title' => 'required|string|max:100',
+            'translations' => 'required|array',
+            'translations.*.title' => 'required|string|max:100',
         ]);
 
-        $status = OrderStatus::create($validated);
+        $status = OrderStatus::create(['key' => $validated['key']]);
+
+        foreach ($validated['translations'] as $locale => $data) {
+            $status->translations()->create([
+                'locale' => $locale,
+                'title' => $data['title'],
+            ]);
+        }
+
+        $t = $status->translate($request->query('lang', app()->getLocale()));
+
+        Log::info("OrderStatus yaradıldı: {$t->title}");
 
         return response()->json([
+            'status' => 'success',
             'message' => 'Yeni status əlavə edildi',
-            'data' => $status
-        ]);
+            'data' => $t
+        ], 201);
     }
 
-    public function show($id)
+    public function show(Request $request, OrderStatus $status)
     {
-        $status = OrderStatus::findOrFail($id);
+        $locale = $request->query('lang', app()->getLocale());
+        $t = $status->translate($locale);
+
+        Log::info("OrderStatus göstərildi: {$t->title}");
 
         return response()->json([
+            'status' => 'success',
             'message' => 'Status məlumatı',
-            'data' => $status
+            'data' => $t
         ]);
     }
 
-    public function update(Request $request, $id)
+    public function update(Request $request, OrderStatus $status)
     {
-        $status = OrderStatus::findOrFail($id);
-
         $validated = $request->validate([
             'key' => 'sometimes|string|max:50|unique:order_statuses,key,' . $status->id,
-            'title' => 'sometimes|string|max:100',
+            'translations' => 'sometimes|array',
+            'translations.*.title' => 'required|string|max:100',
         ]);
 
-        $status->update($validated);
+        if (isset($validated['key'])) {
+            $status->update(['key' => $validated['key']]);
+        }
+
+        if (isset($validated['translations'])) {
+            foreach ($validated['translations'] as $locale => $data) {
+                $status->translations()->updateOrCreate(
+                    ['locale' => $locale],
+                    ['title' => $data['title']]
+                );
+            }
+        }
+
+        $t = $status->translate($request->query('lang', app()->getLocale()));
+
+        Log::info("OrderStatus yeniləndi: {$t->title}");
 
         return response()->json([
+            'status' => 'success',
             'message' => 'Status yeniləndi',
-            'data' => $status
+            'data' => $t
         ]);
     }
 
-    public function destroy($id)
+    public function destroy(OrderStatus $status)
     {
-        $status = OrderStatus::findOrFail($id);
+        $t = $status->translate(app()->getLocale());
         $status->delete();
 
+        Log::info("OrderStatus silindi: {$t->title}");
+
         return response()->json([
+            'status' => 'success',
             'message' => 'Status silindi',
+            'data' => null
         ]);
     }
 }

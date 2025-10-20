@@ -34,6 +34,7 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $casts = [
         'email_verified_at' => 'datetime',
         'phone_verified_at' => 'datetime',
+        'is_deleted' => 'boolean',
     ];
 
     public function orders()
@@ -84,13 +85,31 @@ class User extends Authenticatable implements MustVerifyEmail
         parent::boot();
 
         static::creating(function ($user) {
-            if (!$user->user_code) {
-                $prefix = $user->type === 'corporate' ? 'CORP' : 'IND';
-                $maxId = User::where('type', $user->type)->max('id') + 1;
-                $user->user_code = $prefix . '-' . str_pad($maxId, 6, '0', STR_PAD_LEFT);
+            // Type boşdursa default "individual" olsun
+            if (!$user->type) {
+                $user->type = 'individual';
             }
+
+            // Prefix
+            $prefix = $user->type === 'corporate' ? 'CORP' : 'IND';
+
+            // Eyni prefix-lə mövcud user_code-ları tapıb ən böyüyünü çıxarırıq
+            $lastCode = User::where('user_code', 'like', $prefix . '-%')
+                ->orderBy('id', 'desc')
+                ->value('user_code');
+
+            if ($lastCode) {
+                // Məsələn: IND-0000012 → 12-ni çıxarırıq
+                $number = (int)substr($lastCode, strlen($prefix) + 1);
+                $nextNumber = $number + 1;
+            } else {
+                $nextNumber = 1;
+            }
+
+            $user->user_code = $prefix . '-' . str_pad($nextNumber, 6, '0', STR_PAD_LEFT);
         });
     }
+
 
     public function invoices()
     {

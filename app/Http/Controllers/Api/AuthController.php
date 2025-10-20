@@ -117,15 +117,31 @@ class AuthController extends Controller
     {
         $credentials = $request->validated();
 
-        if (!Auth::attempt($credentials)) {
-            Log::warning("Giriş uğursuz oldu", ['email' => $credentials['email']]);
+        $user = User::where('email', $credentials['email'])->first();
+
+        if (!$user) {
             return response()->json([
                 'message' => 'Email və ya şifrə yanlışdır',
                 'status' => 'error'
             ], 401);
         }
 
-        $user = Auth::user();
+        if ($user->is_deleted == 1) {
+            return response()->json([
+                'message' => 'Bu istifadəçi deaktiv edilib',
+                'status' => 'error'
+            ], 403);
+        }
+
+        if (!Hash::check($credentials['password'], $user->password)) {
+            return response()->json([
+                'message' => 'Email və ya şifrə yanlışdır',
+                'status' => 'error'
+            ], 401);
+        }
+
+        Auth::login($user);
+
         $token = $user->createToken('api-token')->plainTextToken;
 
         Log::info("İstifadəçi login oldu", ['user_id' => $user->id, 'email' => $user->email]);
@@ -140,6 +156,8 @@ class AuthController extends Controller
             ]
         ]);
     }
+
+
 
     // Logout
     public function logout()
