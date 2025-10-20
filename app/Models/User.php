@@ -85,21 +85,17 @@ class User extends Authenticatable implements MustVerifyEmail
         parent::boot();
 
         static::creating(function ($user) {
-            // Type boşdursa default "individual" olsun
             if (!$user->type) {
                 $user->type = 'individual';
             }
 
-            // Prefix
             $prefix = $user->type === 'corporate' ? 'CORP' : 'IND';
 
-            // Eyni prefix-lə mövcud user_code-ları tapıb ən böyüyünü çıxarırıq
             $lastCode = User::where('user_code', 'like', $prefix . '-%')
                 ->orderBy('id', 'desc')
                 ->value('user_code');
 
             if ($lastCode) {
-                // Məsələn: IND-0000012 → 12-ni çıxarırıq
                 $number = (int)substr($lastCode, strlen($prefix) + 1);
                 $nextNumber = $number + 1;
             } else {
