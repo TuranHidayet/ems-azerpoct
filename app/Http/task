@@ -1,185 +1,68 @@
-✅ 1. Kartla (online) ödəniş – Kredit/Debit kartı inteqrasiyası
-
-Tələblər:
-
-Online ödəniş üçün təhlükəsiz payment provider ilə inteqrasiya olmalıdır (Stripe, PayPal, PAYTR, Fondy, Iyzico, Portmanat, eManat və s.).
-
-Ödənişlər şifrələnmiş (SSL) və 3D secure dəstəyi ilə olmalıdır.
-
-Müştəri üzülləşmədən rahat şəkildə ödəyə bilməlidir.
-
-Ödəniş uğurlu olduqda sistem sifarişi “paid” kimi qeyd etməlidir.
-
-Backend tərəfdə plan:
-
-payments adlı yeni cədvəl (order_id, amount, method, status, transaction_id və s.)
-
-PaymentService (müəyyən provider inteqrasiyası üçün).
-
-Callback/ webhook üçün route.
-
-✅ 2. Nağd ödəniş (çatda ödəniş)
-
-Tələblər:
-
-Müştəri sifarişi gətirən kuryerə nağd ödəyə bilər.
-
-Ödəniş alındıqda sistemdə “cash_paid” kimi qeyd olunmalıdır.
-
-Qəbul edən şəxs (məsələn, kuryer/admin) ödənişi təsdiqləyə bilməlidir.
-
-Şəffaflıq: kim nə vaxt aldı, hansı sifarişə görə və məbləğ.
-
-Backend yanaşma:
-
-orders cədvəlinə payment_method = 'cash'
-
-payment_status = 'pending' -> 'paid'
-
-CashPaymentConfirm endpoint (yalnız məsul şəxslər təsdiq edə bilsin)
-
-Log üçün ayrıca cash_transactions cədvəli ola bilər.
-
-✅ 3. Hesab-faktura ilə ödəniş (B2B müştərilər üçün)
-
-Tələblər:
-
-B2B müştəri üçün sistem hesab-faktura yaradır.
-
-Ödəniş sonradan edilə bilər (postpaid).
-
-Ödəniş edildikdən sonra status dəyişdirilməlidir.
-
-Hesab-fakturaların idarəsi ayrıca təqib olunmalıdır.
-
-Hazırda şirkətdə “Hesab-faktura modulu" var → buraya bağlanacaq.
-
-Backend tərəfdə:
-
-payment_method = 'invoice'
-
-financial_invoice_id order ilə əlaqələndirilir.
-
-Ödəniş tamamlandıqda status = "paid".
-
-✅ 4. Hər ödəniş üsuluna görə sifarişlərin ayrıca təqibi
-
-Tələblər:
-
-Filter/Report olmalı:
-
-Kart ödənişləri
-
-Nağd ödənişlər
-
-Faktura ilə ödənişlər
-
-Admin paneldə və ya API-də ayrıca filter endpointləri.
-
-Məsələn:
-
-/orders?payment_method=cash
-/orders?payment_method=card
-/orders?payment_method=invoice
-
-
-Və ya:
-/reports/payments?method=cash
-/reports/payments?method=card
-/reports/payments?method=invoice
-
-✅ 5. Ödəniş təsdiqi (Email və WhatsApp ilə qəbz göndərilməsi)
-
-Tələblər:
-
-Ödəniş tamamlandıqda sistem avtomatik bildiriş göndərməlidir.
-
-Email ilə elektron qəbz
-
-WhatsApp mesajı (API ilə)
-
-Qəbzdə: məbləğ, tarix, sifariş nömrəsi, ödəniş üsulu
-
-Texniki həll:
-
-Payment status “paid” olduqda Event trigger
-
-NotificationService (Email + WhatsApp inteqrasiyası)
-
-Laravel Events/Listeners və ya Jobs
-
-✅ Ümumi sistemdə dəyişiklik ehtiyacları:
-✅ Migration dəyişiklikləri:
-
-orders cədvəlinə əlavə:
-
-payment_method (enum: card, cash, invoice)
-
-payment_status (pending, paid, cancelled)
-
-paid_at (nullable datetime)
-
-payments cədvəli:
-
-id
-
-order_id
-
-amount
-
-method
-
-status
-
-transaction_id (nullable)
-
-paid_at
-
-created_at, updated_at
-
-✅ Backend strukturu:
-📌 Model və əlaqələr:
-
-Order
-
-Payment
-
-FinancialInvoice (B2B üçün)
-
-User (B2B fərqləndirmə üçün)
-
-📌 Controller-lər:
-
-PaymentController
-
-CashPaymentController
-
-InvoicePaymentController
-
-ReportController (filter & statistik hesabatlar)
-
-📌 Services:
-
-CardPaymentService
-
-NotificationService
-
-InvoiceService
-
-📌 Notifications:
-
-PaymentReceiptMail
-
-PaymentReceiptWhatsApp
-
-✅ Səndən gözlədiyim:
-
-Mənə dey:
-
-Online ödəniş üçün hansı provider seçək?
-
-WhatsApp mesaj göndərmək üçün hansı API istifadə edək (Meta Cloud API, Twilio və s.)?
-
-B2B-nin invoice ödəniş statusunu hansı mərhələyə bağlayaq?
-
-Bunları de, sonra kod strukturunu yazmağa başlayım.
+	cache	
+	cache_locks	
+	delivery_types	
+	extra_services	
+	failed_jobs	 
+	financial_invoices	
+	financial_invoice_items	 
+	invoices	
+	invoice_items	
+	jobs	
+	job_batches	 
+	logs	 
+	migrations	 
+	orders	 
+	order_extra_service	 
+	order_sources	 
+	order_statuses	 
+	order_status_logs	 
+	package_types	
+	password_reset_tokens	
+	payments	 
+	payment_methods	 
+	payment_statuses	 
+	permissions	 
+	permission_role	 
+	personal_access_tokens	 	
+	profiles	 
+	roles	 	
+	sessions	 
+	settings	 
+	users	 
+	user_otps	 	
+
+    indi men sene deyim mende neler var sen de mene struktur qur:
+		cache	
+	cache_locks	
+	delivery_types	
+	extra_services	
+	failed_jobs	 
+	financial_invoices	
+	financial_invoice_items	 
+	invoices	
+	invoice_items	
+	jobs	
+	job_batches	 
+	logs	 
+	migrations	 
+	orders	 
+	order_extra_service	 
+	order_sources	 
+	order_statuses	 
+	order_status_logs	 
+	package_types	
+	password_reset_tokens	
+	payments	 
+	payment_methods	 
+	payment_statuses	 
+	permissions	 
+	permission_role	 
+	personal_access_tokens	 	
+	profiles	 
+	roles	 	
+	sessions	 
+	settings	 
+	users	 
+	user_otps
+
+menim butun cedvellerim bunlardir ve butun cedveller de coxdilli strukturu nezere alinmayaraq icleri qurulub artiq, sen mene bunlardan bir struktur hazirla ki bax Turan bu cedvellere lang lazimdir bunlar oldugu kimi qalsa da olar. sonra da hemin cedvelleri tek tek iceriyini sene gondereeceyem biz de ayiracayiq senin dediyin kimi ki bunlar langcedvelinde bunlar da esl cedvelde qalacaq. sen basla indi mene strukturu qur 

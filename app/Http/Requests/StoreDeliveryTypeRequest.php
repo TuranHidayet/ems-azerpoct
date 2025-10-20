@@ -14,9 +14,11 @@ class StoreDeliveryTypeRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name'        => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'is_active'   => 'boolean',
+            'is_active' => 'boolean',
+
+            'translations' => 'required|array',
+            'translations.*.name' => 'required|string|max:255',
+            'translations.*.description' => 'nullable|string',
         ];
     }
 }

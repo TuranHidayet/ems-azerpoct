@@ -6,53 +6,125 @@ use App\Http\Controllers\Controller;
 use App\Models\DeliveryType;
 use App\Http\Requests\StoreDeliveryTypeRequest;
 use App\Http\Requests\UpdateDeliveryTypeRequest;
-
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class DeliveryTypeController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $data = DeliveryType::where('is_active', true)->get();
-        return response()->json($data);
-    }
+        $locale = $request->query('lang', app()->getLocale());
 
-    public function show(DeliveryType $deliveryType)
-    {
-        return response()->json($deliveryType);
+        $types = DeliveryType::where('is_active', true)
+            ->with(['translations' => function ($q) use ($locale) {
+                $q->where('locale', $locale);
+            }])->get();
+
+        $data = $types->map(function ($type) use ($locale) {
+            $t = $type->translate($locale);
+            return [
+                'id' => $type->id,
+                'name' => $t->name ?? null,
+                'description' => $t->description ?? null,
+                'is_active' => $type->is_active,
+            ];
+        });
+
+        Log::info("DeliveryTypes list olundu, lang: {$locale}");
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Aktiv delivery növləri',
+            'data' => $data
+        ]);
     }
 
     public function store(StoreDeliveryTypeRequest $request)
     {
         $deliveryType = DeliveryType::create($request->validated());
 
-        info("DeliveryType yaradıldı: {$deliveryType->name}");
+        if ($request->has('translations')) {
+            foreach ($request->translations as $locale => $data) {
+                $deliveryType->translations()->create([
+                    'locale' => $locale,
+                    'name' => $data['name'],
+                    'description' => $data['description'] ?? null,
+                ]);
+            }
+        }
+
+        $t = $deliveryType->translate($request->query('lang', app()->getLocale()));
+
+        Log::info("DeliveryType yaradıldı", [
+            'delivery_type_id' => $deliveryType->id,
+            'name' => $t->name ?? null
+        ]);
 
         return response()->json([
+            'status' => 'success',
             'message' => 'Delivery type uğurla yaradıldı',
-            'data'    => $deliveryType,
+            'data' => $t
         ], 201);
+    }
+
+    public function show(Request $request, DeliveryType $deliveryType)
+    {
+        $locale = $request->query('lang', app()->getLocale());
+        $t = $deliveryType->translate($locale);
+
+        Log::info("DeliveryType göstərildi", [
+            'delivery_type_id' => $deliveryType->id,
+            'name' => $t->name ?? null
+        ]);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Delivery type məlumatı',
+            'data' => $t
+        ]);
     }
 
     public function update(UpdateDeliveryTypeRequest $request, DeliveryType $deliveryType)
     {
         $deliveryType->update($request->validated());
 
-        info("DeliveryType yeniləndi: {$deliveryType->name}");
+        if ($request->has('translations')) {
+            foreach ($request->translations as $locale => $data) {
+                $deliveryType->translations()->updateOrCreate(
+                    ['locale' => $locale],
+                    [
+                        'name' => $data['name'],
+                        'description' => $data['description'] ?? null,
+                    ]
+                );
+            }
+        }
+
+        $t = $deliveryType->translate($request->query('lang', app()->getLocale()));
+
+        Log::info("DeliveryType yeniləndi", [
+            'delivery_type_id' => $deliveryType->id,
+            'name' => $t->name ?? null
+        ]);
 
         return response()->json([
+            'status' => 'success',
             'message' => 'Delivery type uğurla yeniləndi',
-            'data'    => $deliveryType,
+            'data' => $t
         ]);
     }
 
     public function destroy(DeliveryType $deliveryType)
     {
+        $t = $deliveryType->translate(app()->getLocale());
         $deliveryType->delete();
 
-        info("DeliveryType silindi: {$deliveryType->name}");
+        Log::info("DeliveryType silindi: {$t->name}");
 
         return response()->json([
-            'message' => 'Delivery type uğurla silindi'
+            'status' => 'success',
+            'message' => 'Delivery type uğurla silindi',
+            'data' => null
         ]);
     }
 }

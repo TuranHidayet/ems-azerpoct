@@ -7,8 +7,21 @@ use Illuminate\Database\Eloquent\Model;
 class DeliveryType extends Model
 {
     protected $fillable = [
-        'name',
-        'description',
         'is_active',
     ];
+
+    public function translations()
+    {
+        return $this->hasMany(DeliveryTypeTranslation::class);
+    }
+
+    public function translate($locale = null)
+    {
+        $locale = $locale ?? app()->getLocale();
+
+        return $this->translations()
+            ->where('locale', $locale)
+            ->first()
+            ?? $this->translations()->where('locale', 'az')->first();
+    }
 }

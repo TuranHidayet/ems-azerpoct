@@ -7,11 +7,24 @@ use Illuminate\Database\Eloquent\Model;
 class ExtraService extends Model
 {
     protected $fillable = [
-        'name',
         'key',
-        'description',
         'price',
     ];
+
+    public function translations()
+    {
+        return $this->hasMany(ExtraServiceTranslation::class);
+    }
+
+    public function translate($locale = null)
+    {
+        $locale = $locale ?? app()->getLocale();
+
+        return $this->translations()
+            ->where('locale', $locale)
+            ->first()
+            ?? $this->translations()->where('locale', 'az')->first();
+    }
 
     public function orders()
     {
