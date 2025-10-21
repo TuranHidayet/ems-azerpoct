@@ -21,7 +21,6 @@ class PaymentMethodController extends Controller
             $t = $method->translate($locale);
             return [
                 'id' => $method->id,
-                'key' => $method->key,
                 'name' => $t->name ?? null,
                 'description' => $t->description ?? null,
             ];
@@ -39,13 +38,12 @@ class PaymentMethodController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'key' => 'required|string|max:50|unique:payment_methods,key',
             'translations' => 'required|array',
             'translations.*.name' => 'required|string|max:100',
             'translations.*.description' => 'nullable|string',
         ]);
 
-        $method = PaymentMethod::create(['key' => $validated['key']]);
+        $method = PaymentMethod::create();
 
         foreach ($validated['translations'] as $locale => $data) {
             $method->translations()->create([
@@ -83,15 +81,10 @@ class PaymentMethodController extends Controller
     public function update(Request $request, PaymentMethod $paymentMethod)
     {
         $validated = $request->validate([
-            'key' => 'sometimes|string|max:50|unique:payment_methods,key,' . $paymentMethod->id,
             'translations' => 'sometimes|array',
             'translations.*.name' => 'required|string|max:100',
             'translations.*.description' => 'nullable|string',
         ]);
-
-        if (isset($validated['key'])) {
-            $paymentMethod->update(['key' => $validated['key']]);
-        }
 
         if (isset($validated['translations'])) {
             foreach ($validated['translations'] as $locale => $data) {

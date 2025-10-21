@@ -22,10 +22,11 @@ class StoreExtraServiceRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => 'required|string|max:255',
             'key' => 'required|string|max:100|unique:extra_services,key',
-            'description' => 'nullable|string',
-            'price' => 'nullable|numeric|min:0',
+            'price' => 'required|numeric|min:0',
+            'translations' => 'required|array',
+            'translations.*.name' => 'required|string|max:255',
+            'translations.*.description' => 'nullable|string',
         ];
     }
 }

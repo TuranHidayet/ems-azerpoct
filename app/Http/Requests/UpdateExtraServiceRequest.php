@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateExtraServiceRequest extends FormRequest
 {
@@ -21,11 +22,19 @@ class UpdateExtraServiceRequest extends FormRequest
      */
     public function rules(): array
     {
+        $extraServiceId = $this->route('extra_service')->id ?? null;
+
         return [
-            'name' => 'sometimes|string|max:255',
-            'key' => 'sometimes|string|max:100|unique:extra_services,key,' . $this->route('extra_service'),
-            'description' => 'nullable|string',
-            'price' => 'nullable|numeric|min:0',
+            'key' => [
+                'sometimes',
+                'string',
+                'max:100',
+                Rule::unique('extra_services', 'key')->ignore($extraServiceId),
+            ],
+            'price' => 'sometimes|numeric|min:0',
+            'translations' => 'sometimes|array',
+            'translations.*.name' => 'required|string|max:255',
+            'translations.*.description' => 'nullable|string',
         ];
     }
 }
