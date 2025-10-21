@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\OrderStatus;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 
 class OrderStatusController extends Controller
 {
@@ -80,27 +81,38 @@ class OrderStatusController extends Controller
     public function update(Request $request, OrderStatus $status)
     {
         $validated = $request->validate([
-            'key' => 'sometimes|string|max:50|unique:order_statuses,key,' . $status->id,
+            'key' => [
+                'sometimes',
+                'string',
+                'max:50',
+                Rule::unique('order_statuses', 'key')->ignore($status->id),
+            ],
             'translations' => 'sometimes|array',
             'translations.*.title' => 'required|string|max:100',
         ]);
 
+        // "key" varsa — yenilə
         if (isset($validated['key'])) {
             $status->update(['key' => $validated['key']]);
         }
 
+        // Tərcümələr varsa — yenilə və ya yarat
         if (isset($validated['translations'])) {
             foreach ($validated['translations'] as $locale => $data) {
                 $status->translations()->updateOrCreate(
-                    ['locale' => $locale],
-                    ['title' => $data['title']]
+                    [
+                        'order_status_id' => $status->id,
+                        'locale' => $locale,
+                    ],
+                    [
+                        'title' => $data['title'],
+                    ]
                 );
             }
         }
 
+        // Cavab üçün düzgün tərcüməni tap
         $t = $status->translate($request->query('lang', app()->getLocale()));
-
-        Log::info("OrderStatus yeniləndi: {$t->title}");
 
         return response()->json([
             'status' => 'success',
@@ -108,6 +120,7 @@ class OrderStatusController extends Controller
             'data' => $t
         ]);
     }
+
 
     public function destroy(OrderStatus $status)
     {

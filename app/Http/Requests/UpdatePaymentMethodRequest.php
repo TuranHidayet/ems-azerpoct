@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdatePaymentMethodRequest extends FormRequest
 {
@@ -22,9 +23,9 @@ class UpdatePaymentMethodRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => 'required|string|max:255|unique:payment_methods,name,' . ($this->payment_methods?->id ?? 'NULL') . ',id',
-            'key' => 'required|string|max:255|unique:payment_methods,key,' . ($this->payment_methods?->id ?? 'NULL') . ',id',
-            'description' => 'nullable|string',
+            'translations' => 'sometimes|array',
+            'translations.*.name' => 'required|string|max:100',
+            'translations.*.description' => 'nullable|string',
         ];
     }
 }

@@ -6,14 +6,16 @@ use Illuminate\Database\Eloquent\Model;
 
 class OrderStatus extends Model
 {
+    
     protected $fillable = [
         'key',
     ];
 
     public function translations()
     {
-        return $this->hasMany(OrderStatusTranslation::class);
+        return $this->hasMany(OrderStatusTranslation::class, 'order_status_id', 'id');
     }
+
 
     public function translate($locale = null)
     {

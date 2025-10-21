@@ -21,9 +21,10 @@ class StorePaymentMethodRequest extends FormRequest
      */
     public function rules(): array
     {
-         return [
-            'name' => 'required|string|max:255|unique:payment_methods,name',
-            'description' => 'nullable|string',
+        return [
+            'translations' => 'required|array',
+            'translations.*.name' => 'required|string|max:100',
+            'translations.*.description' => 'nullable|string',
         ];
     }
 }

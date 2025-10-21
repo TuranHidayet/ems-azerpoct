@@ -13,12 +13,11 @@ class UpdatePackageTypeRequest extends FormRequest
 
     public function rules(): array
     {
-        $id = $this->route('package_type');
-
         return [
-            'name' => 'required|string|unique:package_types,name,' . ($this->package_type?->id ?? 'NULL') . ',id',
-            'key' => 'required|string|unique:package_types,key,' . ($this->package_type?->id ?? 'NULL') . ',id',
-            'description' => 'nullable|string',
+            'key' => 'sometimes|string|max:100|unique:package_types,key,' . ($this->package_type->id ?? null) . ',id',
+            'translations' => 'sometimes|array',
+            'translations.*.name' => 'required|string|max:255',
+            'translations.*.description' => 'nullable|string',
         ];
     }
 }

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class OrderStatusTranslation extends Model
 {
+    
     protected $fillable = [
         'order_status_id',
         'locale',
