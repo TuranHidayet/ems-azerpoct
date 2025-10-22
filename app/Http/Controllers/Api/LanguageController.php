@@ -41,4 +41,15 @@ class LanguageController extends Controller
 
         return response()->json($language);
     }
+
+    public function destroy($id)
+    {
+        $language = Language::findOrFail($id);
+        $language->delete();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Language uğurla silindi'
+        ]);
+    }
 }
