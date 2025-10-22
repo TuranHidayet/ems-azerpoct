@@ -79,21 +79,31 @@ class PaymentStatusController extends Controller
 
     public function update(Request $request, PaymentStatus $status)
     {
-        $validated = $request->validate([
-            'key' => 'sometimes|string|max:50|unique:payment_statuses,key,' . $status->id,
+        $rules = [
             'translations' => 'sometimes|array',
             'translations.*.name' => 'required|string|max:100',
-        ]);
+        ];
 
-        if (isset($validated['key'])) {
+        if ($request->filled('key')) {
+            $rules['key'] = 'string|max:50|unique:payment_statuses,key,' . $status->id;
+        }
+
+        $validated = $request->validate($rules);
+
+        if ($request->filled('key')) {
             $status->update(['key' => $validated['key']]);
         }
 
         if (isset($validated['translations'])) {
             foreach ($validated['translations'] as $locale => $data) {
-                $status->translations()->updateOrCreate(
-                    ['locale' => $locale],
-                    ['name' => $data['name']]
+                \App\Models\PaymentStatusTranslation::updateOrCreate(
+                    [
+                        'payment_status_id' => $status->id,
+                        'locale' => $locale,
+                    ],
+                    [
+                        'name' => $data['name']
+                    ]
                 );
             }
         }
@@ -109,12 +119,16 @@ class PaymentStatusController extends Controller
         ]);
     }
 
+
+
     public function destroy(PaymentStatus $status)
     {
         $t = $status->translate(app()->getLocale());
         $status->delete();
 
-        Log::warning("PaymentStatus silindi: {$t->name}");
+        $name = $t->name ?? $status->key ?? 'Naməlum';
+
+        Log::warning("PaymentStatus silindi: {$name}");
 
         return response()->json([
             'status' => 'success',

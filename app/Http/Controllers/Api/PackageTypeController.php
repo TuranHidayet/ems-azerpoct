@@ -9,6 +9,9 @@ use Illuminate\Support\Facades\Log;
 
 class PackageTypeController extends Controller
 {
+    /**
+     * Bütün paket növlərini göstər
+     */
     public function index(Request $request)
     {
         $locale = $request->query('lang', app()->getLocale());
@@ -18,12 +21,12 @@ class PackageTypeController extends Controller
         }])->get();
 
         $data = $types->map(function ($type) use ($locale) {
-            $t = $type->translate($locale);
+            $t = $type->translations->first();
             return [
                 'id' => $type->id,
-                'key' => $type->key,
                 'name' => $t->name ?? null,
                 'description' => $t->description ?? null,
+                'locale' => $t->locale ?? $locale,
             ];
         });
 
@@ -36,103 +39,97 @@ class PackageTypeController extends Controller
         ]);
     }
 
+    /**
+     * Tək paket növünü göstər
+     */
     public function show(Request $request, PackageType $packageType)
     {
         $locale = $request->query('lang', app()->getLocale());
-        $t = $packageType->translate($locale);
-
-        Log::info('Paket növü göstərildi', ['package_type_id' => $packageType->id]);
+        $translation = $packageType->translations()->where('locale', $locale)->first();
 
         return response()->json([
             'status' => true,
             'message' => 'Paket növü uğurla göstərildi',
             'data' => [
                 'id' => $packageType->id,
-                'key' => $packageType->key,
-                'name' => $t->name ?? null,
-                'description' => $t->description ?? null,
+                'name' => $translation->name ?? null,
+                'description' => $translation->description ?? null,
+                'locale' => $translation->locale ?? $locale,
             ]
         ]);
     }
 
+    /**
+     * Yeni paket növü yarat
+     */
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'key' => 'required|string|max:50|unique:package_types,key',
             'translations' => 'required|array',
+            'translations.*.locale' => 'required|string|max:5',
             'translations.*.name' => 'required|string|max:100',
             'translations.*.description' => 'nullable|string',
         ]);
 
-        $type = PackageType::create(['key' => $validated['key']]);
+        $type = PackageType::create(); // yalnız id, timestamps
 
-        foreach ($validated['translations'] as $locale => $data) {
+        foreach ($validated['translations'] as $data) {
             $type->translations()->create([
-                'locale' => $locale,
+                'locale' => $data['locale'],
                 'name' => $data['name'],
                 'description' => $data['description'] ?? null,
             ]);
         }
 
-        $t = $type->translate(app()->getLocale());
-
-        Log::info('Yeni paket növü yaradıldı', ['package_type' => $t]);
-
-        event(new \App\Events\PackageTypeCreated($type));
+        Log::info('Yeni paket növü yaradıldı', ['package_type_id' => $type->id]);
 
         return response()->json([
             'status' => true,
             'message' => 'Yeni paket növü uğurla yaradıldı',
-            'data' => $t
+            'data' => $type->load('translations')
         ], 201);
     }
 
+    /**
+     * Paket növünü yenilə
+     */
     public function update(Request $request, PackageType $packageType)
     {
         $validated = $request->validate([
-            'key' => 'sometimes|string|max:50|unique:package_types,key,' . $packageType->id,
-            'translations' => 'sometimes|array',
+            'translations' => 'required|array',
+            'translations.*.locale' => 'required|string|max:5',
             'translations.*.name' => 'required|string|max:100',
             'translations.*.description' => 'nullable|string',
         ]);
 
-        if (isset($validated['key'])) {
-            $packageType->update(['key' => $validated['key']]);
+        foreach ($validated['translations'] as $data) {
+            $packageType->translations()->updateOrCreate(
+                ['locale' => $data['locale']],
+                [
+                    'name' => $data['name'],
+                    'description' => $data['description'] ?? null,
+                ]
+            );
         }
 
-        if (isset($validated['translations'])) {
-            foreach ($validated['translations'] as $locale => $data) {
-                $packageType->translations()->updateOrCreate(
-                    ['locale' => $locale],
-                    [
-                        'name' => $data['name'],
-                        'description' => $data['description'] ?? null,
-                    ]
-                );
-            }
-        }
-
-        $t = $packageType->translate(app()->getLocale());
-
-        Log::info('Paket növü yeniləndi', ['package_type' => $t]);
-
-        event(new \App\Events\PackageTypeUpdated($packageType));
+        Log::info('Paket növü yeniləndi', ['package_type_id' => $packageType->id]);
 
         return response()->json([
             'status' => true,
             'message' => 'Paket növü uğurla yeniləndi',
-            'data' => $t
+            'data' => $packageType->load('translations')
         ]);
     }
 
+    /**
+     * Paket növünü sil
+     */
     public function destroy(PackageType $packageType)
     {
-        $t = $packageType->translate(app()->getLocale());
+        $packageType->translations()->delete();
         $packageType->delete();
 
         Log::warning('Paket növü silindi', ['package_type_id' => $packageType->id]);
-
-        event(new \App\Events\PackageTypeDeleted($packageType));
 
         return response()->json([
             'status' => true,
