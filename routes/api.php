@@ -19,7 +19,8 @@ use App\Http\Controllers\Api\{
     LogController,
     FinancialInvoiceController,
     SettingController,
-    PaymentController
+    PaymentController,
+    PaymentStatusController
 };
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
@@ -108,6 +109,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('delivery-types', DeliveryTypeController::class);
     Route::apiResource('package-types', PackageTypeController::class);
     Route::apiResource('payment-methods', PaymentMethodController::class);
+    Route::apiResource('payment-statuses', PaymentStatusController::class);
     Route::apiResource('extra-services', ExtraServiceController::class);
     Route::apiResource('order-sources', OrderSourceController::class);
 

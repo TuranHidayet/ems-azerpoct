@@ -14,7 +14,6 @@ class UpdatePackageTypeRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'key' => 'sometimes|string|max:100|unique:package_types,key,' . ($this->package_type->id ?? null) . ',id',
             'translations' => 'sometimes|array',
             'translations.*.name' => 'required|string|max:255',
             'translations.*.description' => 'nullable|string',
