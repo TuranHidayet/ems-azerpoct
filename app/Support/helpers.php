@@ -29,3 +29,19 @@ if (! function_exists('generateInvoiceNumber')) {
         return sprintf('INV-%s-%04d', $year, $next);
     }
 }
+
+if (! function_exists('trans_model')) {
+    function trans_model($model, $field, $locale = null, $fallback = null)
+    {
+        $locale = $locale ?? app()->getLocale();
+        
+        if (method_exists($model, 'translation')) {
+            $t = $model->translation($locale);
+            if ($t && isset($t->{$field})) {
+                return $t->{$field};
+            }
+        }
+        
+        return $fallback ?? ($model->{$field} ?? null);
+    }
+}

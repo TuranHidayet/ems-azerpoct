@@ -20,7 +20,8 @@ use App\Http\Controllers\Api\{
     FinancialInvoiceController,
     SettingController,
     PaymentController,
-    PaymentStatusController
+    PaymentStatusController,
+    LanguageController
 };
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
@@ -125,6 +126,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/', [SettingController::class, 'update']);
         Route::delete('/{key}', [SettingController::class, 'destroy']);
     });
+
+    // Languages
+    Route::apiResource('languages', LanguageController::class);
 
     Route::prefix('financial-invoices')->group(function () {
         Route::get('/', [FinancialInvoiceController::class, 'index']);
