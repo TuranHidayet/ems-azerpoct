@@ -67,16 +67,21 @@ class PaymentMethodController extends Controller
     public function show(Request $request, PaymentMethod $paymentMethod)
     {
         $locale = $request->query('lang', app()->getLocale());
-        $t = $paymentMethod->translate($locale);
 
-        Log::info("PaymentMethod göstərildi: {$t->name}");
+        $paymentMethod->load('translations');
+
+        $defaultTranslation = $paymentMethod->translations->firstWhere('locale', $locale);
+
+        Log::info("PaymentMethod göstərildi: {$defaultTranslation->name}");
 
         return response()->json([
             'status' => 'success',
             'message' => 'Ödəniş üsulu məlumatı',
-            'data' => $t
+            'default' => $defaultTranslation,
+            'all_translations' => $paymentMethod->translations
         ]);
     }
+
 
     public function update(Request $request, PaymentMethod $paymentMethod)
     {

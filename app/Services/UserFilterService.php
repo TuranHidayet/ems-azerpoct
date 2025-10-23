@@ -14,7 +14,7 @@ class UserFilterService
      */
     public function filter(array $filters)
     {
-        $query = User::query();
+        $query = User::with('role');
 
         // Name filter
         if (!empty($filters['name'])) {
@@ -43,7 +43,7 @@ class UserFilterService
 
         // Invoice number filter 
         if (!empty($filters['invoice'])) {
-            $query->whereHas('invoices', function($q) use ($filters) {
+            $query->whereHas('invoices', function ($q) use ($filters) {
                 $q->where('invoice_number', 'like', '%' . $filters['invoice'] . '%');
             });
         }

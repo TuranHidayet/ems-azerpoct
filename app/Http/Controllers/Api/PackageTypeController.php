@@ -45,19 +45,24 @@ class PackageTypeController extends Controller
     public function show(Request $request, PackageType $packageType)
     {
         $locale = $request->query('lang', app()->getLocale());
-        $translation = $packageType->translations()->where('locale', $locale)->first();
+
+        $packageType->load('translations');
+
+        $defaultTranslation = $packageType->translations->firstWhere('locale', $locale);
 
         return response()->json([
             'status' => true,
             'message' => 'Paket növü uğurla göstərildi',
-            'data' => [
+            'default' => [
                 'id' => $packageType->id,
-                'name' => $translation->name ?? null,
-                'description' => $translation->description ?? null,
-                'locale' => $translation->locale ?? $locale,
-            ]
+                'name' => $defaultTranslation->name ?? null,
+                'description' => $defaultTranslation->description ?? null,
+                'locale' => $defaultTranslation->locale ?? $locale,
+            ],
+            'all_translations' => $packageType->translations
         ]);
     }
+
 
     /**
      * Yeni paket növü yarat
