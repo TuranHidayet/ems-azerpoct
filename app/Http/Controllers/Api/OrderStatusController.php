@@ -78,8 +78,10 @@ class OrderStatusController extends Controller
         ]);
     }
 
-    public function update(Request $request, OrderStatus $status)
+    public function update(Request $request, OrderStatus $order_status)
     {
+        $status = $order_status;
+
         $validated = $request->validate([
             'key' => [
                 'sometimes',
@@ -91,12 +93,10 @@ class OrderStatusController extends Controller
             'translations.*.title' => 'required|string|max:100',
         ]);
 
-        // "key" varsa — yenilə
         if (isset($validated['key'])) {
             $status->update(['key' => $validated['key']]);
         }
 
-        // Tərcümələr varsa — yenilə və ya yarat
         if (isset($validated['translations'])) {
             foreach ($validated['translations'] as $locale => $data) {
                 $status->translations()->updateOrCreate(
@@ -111,7 +111,6 @@ class OrderStatusController extends Controller
             }
         }
 
-        // Cavab üçün düzgün tərcüməni tap
         $t = $status->translate($request->query('lang', app()->getLocale()));
 
         return response()->json([
@@ -122,8 +121,10 @@ class OrderStatusController extends Controller
     }
 
 
-    public function destroy(OrderStatus $status)
+    public function destroy(OrderStatus $order_status)
     {
+        $status = $order_status;
+
         $t = $status->translate(app()->getLocale());
         $status->delete();
 

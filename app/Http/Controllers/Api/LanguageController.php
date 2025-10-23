@@ -11,7 +11,7 @@ class LanguageController extends Controller
 {
     public function index()
     {
-        return response()->json(Language::where('is_visible', true)->get());
+        return response()->json(Language::all());
     }
 
     public function store(Request $request)
@@ -23,7 +23,6 @@ class LanguageController extends Controller
             'image' => 'nullable|image|mimes:jpg,jpeg,png,svg|max:2048'
         ]);
 
-        // Fayl varsa — saxla
         if ($request->hasFile('image')) {
             $path = $request->file('image')->store('languages', 'public');
             $data['image'] = $path;
@@ -44,7 +43,6 @@ class LanguageController extends Controller
             'image' => 'nullable|image|mimes:jpg,jpeg,png,svg|max:2048'
         ]);
 
-        // Əgər yeni şəkil göndərilibsə — köhnəsini sil, yenisini yüklə
         if ($request->hasFile('image')) {
             if ($language->image && Storage::disk('public')->exists($language->image)) {
                 Storage::disk('public')->delete($language->image);
@@ -62,7 +60,6 @@ class LanguageController extends Controller
     {
         $language = Language::findOrFail($id);
 
-        // Əgər şəkil varsa — sil
         if ($language->image && Storage::disk('public')->exists($language->image)) {
             Storage::disk('public')->delete($language->image);
         }
