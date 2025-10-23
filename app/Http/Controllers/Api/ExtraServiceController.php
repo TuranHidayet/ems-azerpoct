@@ -67,16 +67,19 @@ class ExtraServiceController extends Controller
     public function show(Request $request, ExtraService $extraService)
     {
         $locale = $request->query('lang', app()->getLocale());
-        $t = $extraService->translate($locale);
 
-        Log::info("ExtraService göstərildi: {$t->name}");
+        $extraService->load('translations');
+
+        $defaultTranslation = $extraService->translations->firstWhere('locale', $locale);
 
         return response()->json([
             'status' => 'success',
             'message' => 'Əlavə xidmət məlumatı',
-            'data' => $t
+            'default' => $defaultTranslation,
+            'all_translations' => $extraService->translations
         ]);
     }
+
 
     public function update(UpdateExtraServiceRequest $request, ExtraService $extraService)
     {

@@ -66,16 +66,21 @@ class PaymentStatusController extends Controller
     public function show(Request $request, PaymentStatus $status)
     {
         $locale = $request->query('lang', app()->getLocale());
-        $t = $status->translate($locale);
 
-        Log::info("PaymentStatus göstərildi: {$t->name}");
+        $status->load('translations');
+
+        $defaultTranslation = $status->translations->firstWhere('locale', $locale);
+
+        Log::info("PaymentStatus göstərildi: {$defaultTranslation->name}");
 
         return response()->json([
             'status' => 'success',
             'message' => 'Ödəniş statusu məlumatı',
-            'data' => $t
+            'default' => $defaultTranslation,
+            'all_translations' => $status->translations
         ]);
     }
+
 
     public function update(Request $request, PaymentStatus $status)
     {

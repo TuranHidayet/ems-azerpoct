@@ -70,19 +70,19 @@ class DeliveryTypeController extends Controller
     public function show(Request $request, DeliveryType $deliveryType)
     {
         $locale = $request->query('lang', app()->getLocale());
-        $t = $deliveryType->translate($locale);
 
-        Log::info("DeliveryType göstərildi", [
-            'delivery_type_id' => $deliveryType->id,
-            'name' => $t->name ?? null
-        ]);
+        $deliveryType->load('translations');
+
+        $defaultTranslation = $deliveryType->translations->firstWhere('locale', $locale);
 
         return response()->json([
             'status' => 'success',
             'message' => 'Delivery type məlumatı',
-            'data' => $t
+            'default' => $defaultTranslation,
+            'all_translations' => $deliveryType->translations
         ]);
     }
+
 
     public function update(UpdateDeliveryTypeRequest $request, DeliveryType $deliveryType)
     {
