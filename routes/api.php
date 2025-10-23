@@ -62,8 +62,8 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // Profile routes
-    Route::prefix('profile')->group(function () {
-        Route::get('me', [ProfileController::class, 'myProfile']);
+    Route::prefix('profiles')->group(function () {
+        Route::get('/me', [ProfileController::class, 'myProfile']);
         Route::apiResource('/', ProfileController::class)->parameters(['' => 'profile']);
     });
 
