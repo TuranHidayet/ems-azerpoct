@@ -27,6 +27,7 @@ class ExtraServiceController extends Controller
                 'name' => $t->name ?? null,
                 'description' => $t->description ?? null,
                 'price' => $service->price,
+                'locale' => $t->locale ?? $locale,
             ];
         });
 
