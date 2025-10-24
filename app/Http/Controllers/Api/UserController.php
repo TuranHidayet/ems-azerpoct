@@ -21,22 +21,21 @@ class UserController extends Controller
 
         $cacheKey = "users_" . md5(json_encode($filters)) . "_perPage_{$perPage}";
 
-        // Cache tags istifadə olunur, paginator array şəklində saxlanır
-        $users = Cache::tags('users')->remember($cacheKey, 60, function () use ($filters, $perPage) {
+        // Cache tags istifadə olunur
+        $usersArray = Cache::tags('users')->remember($cacheKey, 60, function () use ($filters, $perPage) {
             $filters['per_page'] = $perPage;
             $paginator = (new UserFilterService())->filter($filters);
-            return $paginator->toArray(); // burda array-ə çeviririk
+            $data = $paginator->toArray(); // paginator -> array
+            foreach ($data['data'] as &$user) {
+                $user['latest_password'] = User::find($user['id'])->latest_password;
+            }
+            return $data;
         });
-
-        // latest_password əlavə olunur
-        foreach ($users['data'] as &$user) {
-            $user['latest_password'] = User::find($user['id'])->latest_password;
-        }
 
         return response()->json([
             'status'  => true,
             'message' => 'İstifadəçilər uğurla göstərildi',
-            'data'    => $users,
+            'data'    => $usersArray,
         ]);
     }
 
