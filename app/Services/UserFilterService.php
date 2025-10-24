@@ -14,7 +14,7 @@ class UserFilterService
      */
     public function filter(array $filters)
     {
-        $query = User::with('role');
+        $query = User::with('role', 'passwordLogs');
 
         // Name filter
         if (!empty($filters['name'])) {

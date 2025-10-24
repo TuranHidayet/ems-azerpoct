@@ -114,17 +114,22 @@ class PaymentMethodController extends Controller
         ]);
     }
 
-    public function destroy(PaymentMethod $paymentMethod)
+    public function destroy($id)
     {
-        $t = $paymentMethod->translate(app()->getLocale());
-        $paymentMethod->delete();
+        $method = PaymentMethod::findOrFail($id);
 
-        Log::warning("PaymentMethod silindi: {$t->name}");
+        if ($method->orders()->exists()) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Bu ödəniş növü sifarişlərdə istifadə olunur, silmək mümkün deyil.'
+            ], 400);
+        }
+
+        $method->delete();
 
         return response()->json([
-            'status' => 'success',
-            'message' => 'Ödəniş üsulu uğurla silindi',
-            'data' => null
+            'status' => true,
+            'message' => 'Ödəniş növü uğurla silindi.'
         ]);
     }
 }
