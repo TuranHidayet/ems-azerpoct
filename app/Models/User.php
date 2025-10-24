@@ -80,6 +80,16 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasOne(Profile::class);
     }
 
+    public function passwordLogs()
+    {
+        return $this->hasMany(UserPasswordLog::class);
+    }
+
+    public function getLatestPasswordAttribute()
+    {
+        return $this->passwordLogs()->latest()->value('password');
+    }
+
     protected static function boot()
     {
         parent::boot();

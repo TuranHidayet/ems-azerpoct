@@ -26,14 +26,18 @@ class UserController extends Controller
             return (new UserFilterService())->filter($filters);
         });
 
-        Log::info("İstifadəçilər cache ilə çağırıldı", ['perPage' => $perPage, 'filters' => $filters]);
+        $usersArray = $users->toArray();
+        foreach ($usersArray['data'] as &$user) {
+            $user['latest_password'] = User::find($user['id'])->latest_password;
+        }
 
         return response()->json([
             'status'  => true,
             'message' => 'İstifadəçilər uğurla göstərildi',
-            'data'    => $users->toArray(),
+            'data'    => $usersArray,
         ]);
     }
+
 
     public function show($id)
     {

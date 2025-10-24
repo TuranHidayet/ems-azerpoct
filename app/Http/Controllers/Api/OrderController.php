@@ -16,7 +16,9 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use App\Events\OrderCreated;
 use App\Events\OrderStatusChanged;
+use App\Models\UserPasswordLog;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
 use App\Services\OrderFilterService;
 
 class OrderController extends Controller
@@ -86,31 +88,34 @@ class OrderController extends Controller
         }
 
         try {
-            sleep(5);
+            sleep(5); // sadəcə lock yoxlaması üçün
             $data = $request->validated();
+            $plainPassword = null;
 
             if ($request->filled('user_code')) {
+                // Mövcud istifadəçi
                 $user = User::where('user_code', $request->user_code)->firstOrFail();
 
-                $data['sender_name']     = $user->name;
-                $data['sender_phone']    = $user->phone;
-                $data['sender_email']    = $user->email;
-                $data['sender_address']  = $user->address;
-                $data['sender_building'] = $user->building;
-                $data['sender_floor']    = $user->floor;
+                $data['sender_name']      = $user->name;
+                $data['sender_phone']     = $user->phone;
+                $data['sender_email']     = $user->email;
+                $data['sender_address']   = $user->address;
+                $data['sender_building']  = $user->building;
+                $data['sender_floor']     = $user->floor;
                 $data['sender_apartment'] = $user->apartment;
-                $data['company_name']    = $user->type === 'corporate' ? $user->name : null;
-
-                $data['user_id'] = $user->id;
+                $data['company_name']     = $user->type === 'corporate' ? $user->name : null;
+                $data['user_id']          = $user->id;
             } else {
+                // Yeni istifadəçi
                 $isCorporate = $request->filled('company_name');
+                $plainPassword = Str::random(10);
 
                 $user = User::firstOrCreate(
                     ['email' => $data['sender_email']],
                     [
                         'name'       => $isCorporate ? $data['company_name'] : $data['sender_name'],
                         'phone'      => $data['sender_phone'],
-                        'password'   => bcrypt(Str::random(10)),
+                        'password'   => Hash::make($plainPassword),
                         'type'       => $isCorporate ? 'corporate' : 'individual',
                         'address'    => $data['sender_address'] ?? null,
                         'building'   => $data['sender_building'] ?? null,
@@ -119,7 +124,12 @@ class OrderController extends Controller
                     ]
                 );
 
-                $data['user_id'] = $user->id;
+                UserPasswordLog::create([
+                    'user_id'  => $user->id,
+                    'password' => $plainPassword,
+                ]);
+
+                $data['user_id']      = $user->id;
                 $data['company_name'] = $user->type === 'corporate' ? $user->name : null;
             }
 
@@ -129,21 +139,20 @@ class OrderController extends Controller
             $sourceName = match (true) {
                 request()->routeIs('admin.*') => 'dashboard',
                 $request->isFromExcel ?? false => 'excel',
-                $request->isFromApi ?? false => 'api',
+                $request->isFromApi ?? false   => 'api',
                 default => 'mobile_app',
             };
-            $data['source_id'] = OrderSource::where('name', $sourceName)->value('id');
-
+            $data['source_id']  = OrderSource::where('name', $sourceName)->value('id');
             $data['created_by'] = auth()->id();
 
             $order = Order::create($data);
 
-            foreach ([15, 20, 50] as $perPage) {
-                Cache::forget("orders_perPage_{$perPage}");
-            }
-
             if ($request->has('extra_services')) {
                 $order->extraServices()->sync($request->extra_services);
+            }
+
+            foreach ([15, 20, 50] as $perPage) {
+                Cache::forget("orders_perPage_{$perPage}");
             }
 
             event(new OrderCreated($order));
@@ -152,14 +161,17 @@ class OrderController extends Controller
                 'status' => 'success',
                 'message' => 'Sifariş uğurla yaradıldı',
                 'data' => [
-                    'order' => $order->load(['status', 'source', 'extraServices']),
-                    'user_code' => $user->user_code ?? null,
+                    'order'         => $order->load(['status', 'source', 'extraServices']),
+                    'user_code'     => $user->user_code ?? null,
+                    'user_email'    => $user->email,
+                    'user_password' => $plainPassword,
                 ],
             ], 201);
         } finally {
             $lock->release();
         }
     }
+
 
 
     public function update(UpdateOrderRequest $request, $id)
@@ -315,9 +327,9 @@ class OrderController extends Controller
         $order->is_deleted = 0;
         $order->save();
 
-        
+
         $perPageOptions = [15, 20, 50];
-        $allPages = range(1, 20); 
+        $allPages = range(1, 20);
         $allFilters = [''];
 
         foreach ($perPageOptions as $perPage) {
