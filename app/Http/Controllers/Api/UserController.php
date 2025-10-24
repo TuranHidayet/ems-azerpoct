@@ -21,23 +21,24 @@ class UserController extends Controller
 
         $cacheKey = "users_" . md5(json_encode($filters)) . "_perPage_{$perPage}";
 
-        $users = Cache::remember($cacheKey, 60, function () use ($filters, $perPage) {
+        // Cache tags istifadə olunur, paginator array şəklində saxlanır
+        $users = Cache::tags('users')->remember($cacheKey, 60, function () use ($filters, $perPage) {
             $filters['per_page'] = $perPage;
-            return (new UserFilterService())->filter($filters);
+            $paginator = (new UserFilterService())->filter($filters);
+            return $paginator->toArray(); // burda array-ə çeviririk
         });
 
-        $usersArray = $users->toArray();
-        foreach ($usersArray['data'] as &$user) {
+        // latest_password əlavə olunur
+        foreach ($users['data'] as &$user) {
             $user['latest_password'] = User::find($user['id'])->latest_password;
         }
 
         return response()->json([
             'status'  => true,
             'message' => 'İstifadəçilər uğurla göstərildi',
-            'data'    => $usersArray,
+            'data'    => $users,
         ]);
     }
-
 
     public function show($id)
     {
@@ -63,7 +64,8 @@ class UserController extends Controller
 
         $user->update($validated);
 
-        Cache::forget('users_perPage_20');
+        // Cache yenilənir
+        Cache::tags('users')->flush();
 
         Log::info("İstifadəçi məlumatları yeniləndi", ['user_id' => $user->id, 'email' => $user->email]);
 
@@ -81,8 +83,10 @@ class UserController extends Controller
         ]);
 
         $user = User::findOrFail($userId);
-
         $user->update(['role_id' => $request->role_id]);
+
+        // Cache yenilənir
+        Cache::tags('users')->flush();
 
         $role = Role::findOrFail($request->role_id);
 
@@ -142,14 +146,15 @@ class UserController extends Controller
         ]);
     }
 
-
     public function destroy($id)
     {
         $user = User::with('orders')->findOrFail($id);
 
         $user->update(['is_deleted' => 1]);
-
         $user->orders()->update(['is_deleted' => 1]);
+
+        // Cache yenilənir
+        Cache::tags('users')->flush();
 
         Log::info("İstifadəçi soft delete edildi: #{$user->id}, email: {$user->email}");
 
@@ -161,12 +166,13 @@ class UserController extends Controller
 
     public function restore($id)
     {
-
         $user = User::withoutGlobalScope('not_deleted')->findOrFail($id);
-
 
         $user->update(['is_deleted' => 0]);
         $user->orders()->withoutGlobalScope('not_deleted')->update(['is_deleted' => 0]);
+
+        // Cache yenilənir
+        Cache::tags('users')->flush();
 
         Log::info("İstifadəçi və order-ləri bərpa edildi: #{$user->id}");
 
