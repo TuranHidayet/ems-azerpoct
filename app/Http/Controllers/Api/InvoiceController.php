@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
 use App\Http\Requests\StoreInvoiceRequest;
 use App\Http\Requests\UpdateInvoiceRequest;
 use App\Models\Invoice;
@@ -11,9 +12,22 @@ use Illuminate\Support\Facades\Log;
 
 class InvoiceController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $invoices = Invoice::with('order', 'items')->get();
+
+        $locale = $request->query('lang', app()->getLocale());
+
+        $invoices = Invoice::with([
+            'order' => function ($q) use ($locale) {
+                $q->with([
+                    'deliveryType.translations' => fn($t) => $t->where('locale', $locale),
+                    'packageType.translations' => fn($t) => $t->where('locale', $locale),
+                    'paymentMethod.translations' => fn($t) => $t->where('locale', $locale),
+                ]);
+            },
+            'items'
+        ])->get();
+
         return response()->json([
             'status' => true,
             'message' => 'Bütün qaimələr siyahısı.',
@@ -62,7 +76,12 @@ class InvoiceController extends Controller
 
     public function show($id)
     {
-        $invoice = Invoice::with('order', 'items')->find($id);
+        $invoice = Invoice::with([
+            'order.deliveryType.translations',
+            'order.packageType.translations',
+            'order.paymentMethod.translations',
+            'items'
+        ])->find($id);
 
         if (!$invoice) {
             return response()->json([
