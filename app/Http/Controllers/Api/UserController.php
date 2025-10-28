@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Cache;
 use App\Services\UserFilterService;
 use App\Services\CacheService;
+use Illuminate\Support\Str;
 
 class UserController extends Controller
 {
