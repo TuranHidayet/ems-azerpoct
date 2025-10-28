@@ -30,7 +30,13 @@ class StoreOrderRequest extends FormRequest
             'sender_name' => $this->filled('user_code') ? ['nullable'] : ['required', 'string', 'max:255'],
             'sender_phone' => $this->filled('user_code') ? ['nullable'] : ['required', 'string', 'max:20'],
             'sender_address' => $this->filled('user_code') ? ['nullable'] : ['required', 'string'],
-            'sender_email'   => $this->filled('user_code') ? ['nullable', 'email'] : ['nullable', 'email'],
+            'sender_email' => ['nullable','email',function ($attribute, $value, $fail) {
+                $company = $this->input('company_name');
+                if (!empty($company) && empty($value)) {
+                    $fail('Sender email is required when company_name is present.');
+                }
+            },
+            ],
             'sender_building' => 'nullable|string|max:50',
             'sender_floor' => 'nullable|string|max:10',
             'sender_apartment' => 'nullable|string|max:10',
