@@ -51,6 +51,75 @@ class UserController extends Controller
         ]);
     }
 
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => 'required_without:company_name|string|max:255',
+            'company_name' => 'nullable|string|max:255',
+            'email' => 'nullable|email|unique:users,email',
+            'phone' => 'nullable|string|max:20|unique:users,phone',
+            'password' => 'nullable|string|min:6',
+            'address' => 'nullable|string|max:255',
+            'building' => 'nullable|string|max:100',
+            'floor' => 'nullable|string|max:50',
+            'apartment' => 'nullable|string|max:50',
+            'role_id' => 'nullable|exists:roles,id',
+        ]);
+
+        // Tip company_name-ə əsasən təyin olunur
+        $isCorporate = !empty($validated['company_name']);
+        $name = $isCorporate ? $validated['company_name'] : $validated['name'];
+
+        // Password yoxdursa random yarat
+        $plainPassword = $validated['password'] ?? Str::random(10);
+        $validated['password'] = Hash::make($plainPassword);
+
+        // User yarat
+        $user = User::create([
+            'name' => $name,
+            'email' => $validated['email'] ?? null,
+            'phone' => $validated['phone'] ?? null,
+            'password' => $validated['password'],
+            'type' => $isCorporate ? 'corporate' : 'individual',
+            'address' => $validated['address'] ?? null,
+            'building' => $validated['building'] ?? null,
+            'floor' => $validated['floor'] ?? null,
+            'apartment' => $validated['apartment'] ?? null,
+            'role_id' => $validated['role_id'] ?? null,
+        ]);
+
+        // Parol tarixçəsi
+        \App\Models\UserPasswordLog::create([
+            'user_id' => $user->id,
+            'password' => $plainPassword,
+        ]);
+
+        // Profil yarad
+        \App\Models\Profile::create([
+            'user_id' => $user->id,
+            'fullname' => $user->name,
+            'role_id' => $user->role_id ?? null,
+        ]);
+
+        CacheService::clearByPrefix('users');
+
+        Log::info("Yeni istifadəçi yaradıldı (admin paneldən)", [
+            'user_id' => $user->id,
+            'type' => $user->type,
+            'email' => $user->email,
+        ]);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'İstifadəçi uğurla yaradıldı',
+            'data' => [
+                'user' => $user,
+                'plain_password' => $plainPassword,
+            ]
+        ], 201);
+    }
+
+
     public function update(UpdateUserRequest $request, $id)
     {
         $user = User::findOrFail($id);
