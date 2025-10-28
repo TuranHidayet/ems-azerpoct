@@ -16,30 +16,49 @@ use Illuminate\Support\Str;
 
 class UserController extends Controller
 {
+
     public function index(Request $request)
     {
         $filters = $request->all();
         $perPage = $filters['per_page'] ?? 20;
-        $cacheKey = "users_" . md5(json_encode($filters)) . "_perPage_{$perPage}";
 
+        $cacheKey = "users_" . md5(json_encode($filters)) . "_perPage_{$perPage}";
 
         CacheService::trackKey('users', $cacheKey);
 
-        $users = Cache::remember($cacheKey, 60, function () use ($filters, $perPage) {
+        // Cache-dən və ya DB-dən çək
+        $usersArray = Cache::remember($cacheKey, 60, function () use ($filters, $perPage) {
             $filters['per_page'] = $perPage;
-            return (new UserFilterService())->filter($filters);
+            $paginator = (new UserFilterService())->filter($filters);
+
+            return $paginator->toArray();
         });
 
-        Log::info("İstifadəçilər cache ilə çağırıldı", ['perPage' => $perPage, 'filters' => $filters]);
+        foreach ($usersArray['data'] as &$user) {
+            // Default role
+            if (empty($user['role'])) {
+                $user['role'] = ['name' => 'User'];
+            }
+
+            $model = \App\Models\User::find($user['id']);
+            $user['latest_password'] = $model?->latest_password;
+        }
+
+        Log::info("İstifadəçilər cache ilə çağırıldı", [
+            'perPage' => $perPage,
+            'filters' => $filters,
+        ]);
 
         return response()->json([
             'status'  => true,
             'message' => 'İstifadəçilər uğurla göstərildi',
-            'data'    => $users->toArray(),
+            'data'    => $usersArray,
         ]);
     }
 
-    public function show($id)
+
+
+public function show($id)
     {
         $user = User::with('role')->findOrFail($id);
 
