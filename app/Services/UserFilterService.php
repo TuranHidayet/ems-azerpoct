@@ -31,6 +31,11 @@ class UserFilterService
             $query->where('phone', 'like', '%' . $filters['phone'] . '%');
         }
 
+
+        if (!empty($filters['type'])) {
+            $query->where('type', 'like', '%' . $filters['type'] . '%');
+        }
+
         // Role filter
         if (!empty($filters['role_id'])) {
             $query->where('role_id', $filters['role_id']);
@@ -41,7 +46,7 @@ class UserFilterService
             $query->where('address', 'like', '%' . $filters['address'] . '%');
         }
 
-        // Invoice number filter 
+        // Invoice number filter
         if (!empty($filters['invoice'])) {
             $query->whereHas('invoices', function ($q) use ($filters) {
                 $q->where('invoice_number', 'like', '%' . $filters['invoice'] . '%');
