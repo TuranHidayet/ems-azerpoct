@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Cache;
 use App\Services\UserFilterService;
+use App\Services\CacheService;
 
 class UserController extends Controller
 {
@@ -18,8 +19,10 @@ class UserController extends Controller
     {
         $filters = $request->all();
         $perPage = $filters['per_page'] ?? 20;
-
         $cacheKey = "users_" . md5(json_encode($filters)) . "_perPage_{$perPage}";
+
+
+        CacheService::trackKey('users', $cacheKey);
 
         $users = Cache::remember($cacheKey, 60, function () use ($filters, $perPage) {
             $filters['per_page'] = $perPage;
@@ -59,7 +62,7 @@ class UserController extends Controller
 
         $user->update($validated);
 
-        Cache::forget('users_perPage_20');
+        CacheService::clearByPrefix('users');
 
         Log::info("İstifadəçi məlumatları yeniləndi", ['user_id' => $user->id, 'email' => $user->email]);
 
@@ -77,8 +80,9 @@ class UserController extends Controller
         ]);
 
         $user = User::findOrFail($userId);
-
         $user->update(['role_id' => $request->role_id]);
+
+        CacheService::clearByPrefix('users');
 
         $role = Role::findOrFail($request->role_id);
 
@@ -142,10 +146,10 @@ class UserController extends Controller
     public function destroy($id)
     {
         $user = User::with('orders')->findOrFail($id);
-
         $user->update(['is_deleted' => 1]);
-
         $user->orders()->update(['is_deleted' => 1]);
+
+        CacheService::clearByPrefix('users');
 
         Log::info("İstifadəçi soft delete edildi: #{$user->id}, email: {$user->email}");
 
@@ -157,12 +161,11 @@ class UserController extends Controller
 
     public function restore($id)
     {
-
         $user = User::withoutGlobalScope('not_deleted')->findOrFail($id);
-
-
         $user->update(['is_deleted' => 0]);
         $user->orders()->withoutGlobalScope('not_deleted')->update(['is_deleted' => 0]);
+
+        CacheService::clearByPrefix('users');
 
         Log::info("İstifadəçi və order-ləri bərpa edildi: #{$user->id}");
 

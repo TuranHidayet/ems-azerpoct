@@ -20,6 +20,7 @@ use App\Models\UserPasswordLog;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use App\Services\OrderFilterService;
+use App\Services\CacheService;
 
 class OrderController extends Controller
 {
@@ -29,8 +30,9 @@ class OrderController extends Controller
         $perPage = $request->get('per_page', 15);
         $page = $request->get('page', 1);
         $filter = $request->get('filter', '');
-
         $cacheKey = "orders_perPage_{$perPage}_page_{$page}_filter_" . md5($filter);
+
+        CacheService::trackKey('orders', $cacheKey);
 
         $orders = Cache::remember($cacheKey, 60, function () use ($perPage, $filter) {
             return Order::where('is_deleted', 0)
@@ -88,12 +90,11 @@ class OrderController extends Controller
         }
 
         try {
-            sleep(5); // sadəcə lock yoxlaması üçün
+            sleep(5);
             $data = $request->validated();
             $plainPassword = null;
 
             if ($request->filled('user_code')) {
-                // Mövcud istifadəçi
                 $user = User::where('user_code', $request->user_code)->firstOrFail();
 
                 $data['sender_name']      = $user->name;
@@ -106,7 +107,6 @@ class OrderController extends Controller
                 $data['company_name']     = $user->type === 'corporate' ? $user->name : null;
                 $data['user_id']          = $user->id;
             } else {
-                // Yeni istifadəçi
                 $isCorporate = $request->filled('company_name');
                 $plainPassword = Str::random(10);
 
@@ -155,6 +155,8 @@ class OrderController extends Controller
                 Cache::forget("orders_perPage_{$perPage}");
             }
 
+            CacheService::clearByPrefix('orders');
+
             event(new OrderCreated($order));
 
             return response()->json([
@@ -197,6 +199,8 @@ class OrderController extends Controller
         foreach ([15, 20, 50] as $perPage) {
             Cache::forget("orders_perPage_{$perPage}");
         }
+
+        event(new OrderCreated($order));
 
         Log::info("Sifariş yeniləndi: #{$id}", $validated);
 
@@ -243,6 +247,8 @@ class OrderController extends Controller
         foreach ($perPageOptions as $perPage) {
             Cache::forget("orders_perPage_{$perPage}");
         }
+
+        event(new OrderCreated($order));
 
         Log::info("Sifariş çatdırılma məlumatları yeniləndi: #{$id}", $validated);
 
