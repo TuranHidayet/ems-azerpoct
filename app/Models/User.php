@@ -98,11 +98,12 @@ class User extends Authenticatable implements MustVerifyEmail
             return collect();
         }
 
-        // Role-a aid permission-ların id-lərini alırıq
         $permissionIds = $this->role->permissions()->pluck('permissions.id');
 
-        // Bu permission-lara aid olan bütün permission_links-ləri gətiririk
-        return PermissionLink::whereIn('permission_id', $permissionIds)->get();
+        return PermissionLink::whereIn('permission_id', $permissionIds)
+            ->whereNotNull('url')
+            ->whereNotNull('front_link')
+            ->get();
     }
 
     protected static function boot()
