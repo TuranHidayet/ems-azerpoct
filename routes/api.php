@@ -21,7 +21,9 @@ use App\Http\Controllers\Api\{
     SettingController,
     PaymentController,
     PaymentStatusController,
-    LanguageController
+    LanguageController,
+    PermissionLinkController,
+    FrontendLinkController
 };
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
@@ -97,6 +99,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('{role}/assign-permission', [RoleController::class, 'assignPermissions']);
     });
     Route::apiResource('permissions', PermissionController::class);
+    Route::apiResource('permission-links', PermissionLinkController::class);
+    Route::apiResource('frontend-links', FrontendLinkController::class);
 
     // Invoice management
     Route::prefix('invoices')->group(function () {

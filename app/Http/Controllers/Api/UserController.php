@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Cache;
 use App\Services\UserFilterService;
 use App\Services\CacheService;
 use Illuminate\Support\Str;
+use Carbon\Carbon;
 
 class UserController extends Controller
 {
@@ -26,7 +27,6 @@ class UserController extends Controller
 
         CacheService::trackKey('users', $cacheKey);
 
-        // Cache-dən və ya DB-dən çək
         $usersArray = Cache::remember($cacheKey, 60, function () use ($filters, $perPage) {
             $filters['per_page'] = $perPage;
             $paginator = (new UserFilterService())->filter($filters);
@@ -35,7 +35,7 @@ class UserController extends Controller
         });
 
         foreach ($usersArray['data'] as &$user) {
-            // Default role
+            $user['created_at'] = Carbon::parse($user['created_at'])->format('d.m.Y');
             if (empty($user['role'])) {
                 $user['role'] = ['name' => 'User'];
             }
