@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use App\Services\OrderFilterService;
 use App\Services\CacheService;
+use Carbon\Carbon;
 
 class OrderController extends Controller
 {
@@ -29,27 +30,28 @@ class OrderController extends Controller
     {
         $perPage = $request->get('per_page', 15);
         $page = $request->get('page', 1);
-        $filter = $request->get('filter', '');
-        $cacheKey = "orders_perPage_{$perPage}_page_{$page}_filter_" . md5($filter);
+        $filters = $request->all();
+
+        $cacheKey = "orders_perPage_{$perPage}page{$page}filters" . md5(json_encode($filters));
 
         CacheService::trackKey('orders', $cacheKey);
 
-        $orders = Cache::remember($cacheKey, 60, function () use ($perPage, $filter) {
-            return Order::where('is_deleted', 0)
-                ->when($filter, function ($query, $filter) {
-                    $query->where('sender_name', 'like', "%{$filter}%")
-                        ->orWhere('receiver_name', 'like', "%{$filter}%")
-                        ->orWhere('receiver_phone', 'like', "%{$filter}%");
-                })
-                ->with(['status', 'source'])
-                ->orderBy('created_at', 'desc')
-                ->paginate($perPage);
+        $ordersArray = Cache::remember($cacheKey, 60, function () use ($filters, $perPage) {
+            $filters['per_page'] = $perPage;
+
+            $paginator = (new OrderFilterService())->filter($filters);
+
+            return $paginator->toArray();
         });
 
+        foreach ($ordersArray['data'] as &$order) {
+            $order['created_at'] = Carbon::parse($order['created_at'])->format('d.m.Y H:i');
+        }
+
         return response()->json([
-            'status' => true,
+            'status'  => true,
             'message' => 'Sifarişlər siyahısı',
-            'data' => $orders
+            'data'    => $ordersArray,
         ]);
     }
 
