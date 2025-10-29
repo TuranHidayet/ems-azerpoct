@@ -7,6 +7,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Laravel\Sanctum\HasApiTokens;
 use Illuminate\Database\Eloquent\Builder;
+use App\Models\PermissionLink;
 
 class User extends Authenticatable implements MustVerifyEmail
 {
@@ -88,6 +89,20 @@ class User extends Authenticatable implements MustVerifyEmail
     public function getLatestPasswordAttribute()
     {
         return $this->passwordLogs()->latest()->value('password');
+    }
+
+
+    public function links()
+    {
+        if (!$this->role) {
+            return collect();
+        }
+
+        // Role-a aid permission-ların id-lərini alırıq
+        $permissionIds = $this->role->permissions()->pluck('permissions.id');
+
+        // Bu permission-lara aid olan bütün permission_links-ləri gətiririk
+        return PermissionLink::whereIn('permission_id', $permissionIds)->get();
     }
 
     protected static function boot()
