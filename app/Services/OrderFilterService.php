@@ -17,10 +17,10 @@ class OrderFilterService
         $query = Order::with([
             'user:id,name',
             'courier:id,name',
-            'deliveryType:id,name',
-            'packageType:id,name',
-            'paymentMethod:id,name',
-            'status:id,title'
+            'deliveryType.translations:id,delivery_type_id,name',
+            'packageType.translations:id,package_type_id,name',
+            'paymentMethod.translations:id,payment_method_id,name',
+            'status.translations:id,order_status_id,title',
         ]);
 
 
