@@ -12,6 +12,7 @@ class PermissionLink extends Model
     protected $fillable = [
         'permission_id',
         'url',
+        'front_link',
         'description',
     ];
 

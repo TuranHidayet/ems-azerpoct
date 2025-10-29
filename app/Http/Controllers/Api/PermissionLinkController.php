@@ -19,12 +19,13 @@ class PermissionLinkController extends Controller
         $validated = $request->validate([
             'permission_id' => 'required|exists:permissions,id',
             'url' => 'required|string|max:255',
+            'front_link' => 'nullable|string|max:255',
             'description' => 'nullable|string',
         ]);
 
         $link = PermissionLink::create($validated);
 
-        Log::info("Yeni backend link yaradıldı", ['id' => $link->id, 'url' => $link->url]);
+        Log::info("Yeni backend link yaradıldı", ['id' => $link->id, 'url' => $link->url, 'front_link' => $link->front_link,]);
 
         return response()->json([
             'status' => 'success',
@@ -46,12 +47,17 @@ class PermissionLinkController extends Controller
         $validated = $request->validate([
             'permission_id' => 'sometimes|exists:permissions,id',
             'url' => 'sometimes|string|max:255',
+            'front_link' => 'nullable|string|max:255',
             'description' => 'nullable|string',
         ]);
 
         $link->update($validated);
 
-        Log::info("Backend link yeniləndi", ['id' => $link->id]);
+        Log::info("İcazə linki yeniləndi", [
+            'id' => $link->id,
+            'url' => $link->url,
+            'front_link' => $link->front_link,
+        ]);
 
         return response()->json([
             'status' => 'success',
