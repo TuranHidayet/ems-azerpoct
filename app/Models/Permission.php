@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Permission extends Model
 {
-    protected $fillable = ['name', 'description'];
+    protected $fillable = ['key', 'name', 'description'];
 
     public function roles()
     {

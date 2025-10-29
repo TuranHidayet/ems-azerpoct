@@ -22,6 +22,7 @@ class StorePermissionRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'key' => 'required|string|unique:permissions,key',
             'name' => 'required|string|max:255|unique:permissions,name',
             'description' => 'nullable|string|max:255',
         ];
