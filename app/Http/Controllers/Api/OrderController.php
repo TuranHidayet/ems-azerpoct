@@ -90,10 +90,22 @@ class OrderController extends Controller
         }
 
         try {
-            sleep(5);
+            sleep(1);
             $data = $request->validated();
             $plainPassword = null;
 
+            $isCorporate = $request->filled('company_name');
+            $hasEmail = $request->filled('sender_email');
+
+            // 🔹 1. Əgər company_name varsa → email mütləq olmalıdır
+            if ($isCorporate && !$hasEmail) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Korporativ sifariş üçün email doldurulmalıdır.'
+                ], 422);
+            }
+
+            // 🔹 2. Əgər user_code varsa → mövcud istifadəçini tap
             if ($request->filled('user_code')) {
                 $user = User::where('user_code', $request->user_code)->firstOrFail();
 
@@ -106,53 +118,90 @@ class OrderController extends Controller
                 $data['sender_apartment'] = $user->apartment;
                 $data['company_name']     = $user->type === 'corporate' ? $user->name : null;
                 $data['user_id']          = $user->id;
-            } else {
-                $isCorporate = $request->filled('company_name');
-                $plainPassword = Str::random(10);
+            }
 
-                $user = User::firstOrCreate(
-                    ['email' => $data['sender_email']],
-                    [
-                        'name'       => $isCorporate ? $data['company_name'] : $data['sender_name'],
-                        'phone'      => $data['sender_phone'],
+            // 🔹 3. Əgər company_name varsa → corporate user
+            elseif ($isCorporate) {
+                $user = User::where('email', $data['sender_email'])->first();
+
+                if (!$user) {
+                    $plainPassword = Str::random(10);
+
+                    $user = User::create([
+                        'name'       => $data['company_name'],
+                        'email'      => $data['sender_email'],
+                        'phone'      => $data['sender_phone'] ?? null,
                         'password'   => Hash::make($plainPassword),
-                        'type'       => $isCorporate ? 'corporate' : 'individual',
+                        'type'       => 'corporate',
                         'address'    => $data['sender_address'] ?? null,
                         'building'   => $data['sender_building'] ?? null,
                         'floor'      => $data['sender_floor'] ?? null,
                         'apartment'  => $data['sender_apartment'] ?? null,
-                    ]
-                );
+                    ]);
 
-                UserPasswordLog::create([
-                    'user_id'  => $user->id,
-                    'password' => $plainPassword,
-                ]);
+                    UserPasswordLog::create([
+                        'user_id'  => $user->id,
+                        'password' => $plainPassword,
+                    ]);
+                }
 
                 $data['user_id']      = $user->id;
-                $data['company_name'] = $user->type === 'corporate' ? $user->name : null;
+                $data['company_name'] = $user->name;
             }
 
+            // 🔹 4. Əgər company_name YOXDUR, amma email VAR → individual user
+            elseif ($hasEmail) {
+                $user = User::where('email', $data['sender_email'])->first();
+
+                if (!$user) {
+                    $plainPassword = Str::random(10);
+
+                    $user = User::create([
+                        'name'       => $data['sender_name'] ?? 'İstifadəçi',
+                        'email'      => $data['sender_email'],
+                        'phone'      => $data['sender_phone'] ?? null,
+                        'password'   => Hash::make($plainPassword),
+                        'type'       => 'individual',
+                        'address'    => $data['sender_address'] ?? null,
+                        'building'   => $data['sender_building'] ?? null,
+                        'floor'      => $data['sender_floor'] ?? null,
+                        'apartment'  => $data['sender_apartment'] ?? null,
+                    ]);
+
+                    UserPasswordLog::create([
+                        'user_id'  => $user->id,
+                        'password' => $plainPassword,
+                    ]);
+                }
+
+                $data['user_id'] = $user->id;
+            }
+
+            // 🔹 5. Əgər nə company_name, nə də email varsa → user yaratma
+            else {
+                $user = null;
+                $data['user_id'] = null;
+            }
+
+            // 🔹 6. Status və source təyin et
             $status = OrderStatus::where('key', 'new')->firstOrFail();
             $data['status_id'] = $status->id;
 
             $sourceName = match (true) {
                 request()->routeIs('admin.*') => 'dashboard',
-                $request->isFromExcel ?? false => 'excel',
-                $request->isFromApi ?? false   => 'api',
+                    $request->isFromExcel ?? false => 'excel',
+                    $request->isFromApi ?? false   => 'api',
                 default => 'mobile_app',
             };
+
             $data['source_id']  = OrderSource::where('name', $sourceName)->value('id');
             $data['created_by'] = auth()->id();
 
+            // 🔹 7. Order yaradılır
             $order = Order::create($data);
 
             if ($request->has('extra_services')) {
                 $order->extraServices()->sync($request->extra_services);
-            }
-
-            foreach ([15, 20, 50] as $perPage) {
-                Cache::forget("orders_perPage_{$perPage}");
             }
 
             CacheService::clearByPrefix('orders');
@@ -165,10 +214,11 @@ class OrderController extends Controller
                 'data' => [
                     'order'         => $order->load(['status', 'source', 'extraServices']),
                     'user_code'     => $user->user_code ?? null,
-                    'user_email'    => $user->email,
+                    'user_email'    => $user->email ?? null,
                     'user_password' => $plainPassword,
                 ],
             ], 201);
+
         } finally {
             $lock->release();
         }
