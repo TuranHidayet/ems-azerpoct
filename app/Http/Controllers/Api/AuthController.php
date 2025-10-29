@@ -144,6 +144,8 @@ class AuthController extends Controller
 
         $token = $user->createToken('api-token')->plainTextToken;
 
+        $links = $user->links();
+
         Log::info("İstifadəçi login oldu", ['user_id' => $user->id, 'email' => $user->email]);
 
         return response()->json([
@@ -152,7 +154,8 @@ class AuthController extends Controller
             'data' => [
                 'user' => $user,
                 'profile' => $user->profile,
-                'token' => $token
+                'token' => $token,
+                'links' => $links,
             ]
         ]);
     }
