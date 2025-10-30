@@ -13,9 +13,12 @@ class PaymentMethodController extends Controller
     {
         $locale = $request->query('lang', app()->getLocale());
 
-        $methods = PaymentMethod::with(['translations' => function ($q) use ($locale) {
-            $q->where('locale', $locale);
-        }])->get();
+        $methods = PaymentMethod::query()
+            ->where('is_deleted', 0) // <-- bu formada yaz
+            ->with(['translations' => function ($q) use ($locale) {
+                $q->where('locale', $locale);
+            }])
+            ->get();
 
         $data = $methods->map(function ($method) use ($locale) {
             $t = $method->translate($locale);
@@ -31,9 +34,10 @@ class PaymentMethodController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Ödəniş üsulları siyahısı',
-            'data' => $data
+            'data' => $data,
         ]);
     }
+
 
     public function store(Request $request)
     {
@@ -118,18 +122,14 @@ class PaymentMethodController extends Controller
     {
         $method = PaymentMethod::findOrFail($id);
 
-        if ($method->orders()->exists()) {
-            return response()->json([
-                'status' => false,
-                'message' => 'Bu ödəniş növü sifarişlərdə istifadə olunur, silmək mümkün deyil.'
-            ], 400);
+        if (($method->is_deleted = 0)) {
+            $method->is_deleted = 1;
+            $method->save();
         }
-
-        $method->delete();
 
         return response()->json([
             'status' => true,
-            'message' => 'Ödəniş növü uğurla silindi.'
+            'message' => 'Ödəniş növü silindi.'
         ]);
     }
 }

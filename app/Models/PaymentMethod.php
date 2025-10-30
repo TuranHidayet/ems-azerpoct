@@ -6,8 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class PaymentMethod extends Model
 {
-    protected $fillable = ['key'];
+    protected $fillable = ['key', 'is_deleted'];
 
+
+    protected $casts = [
+        'is_deleted' => 'boolean',
+    ];
     public function translations()
     {
         return $this->hasMany(PaymentMethodTranslation::class);

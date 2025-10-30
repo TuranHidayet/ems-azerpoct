@@ -41,6 +41,10 @@ class OrderController extends Controller
 
             $paginator = (new OrderFilterService())->filter($filters);
 
+            $paginator->getCollection()->transform(function ($order) {
+                return $order->is_deleted ? 0 : $order;
+            })->filter();
+
             return $paginator->toArray();
         });
 
@@ -54,7 +58,6 @@ class OrderController extends Controller
             'data'    => $ordersArray,
         ]);
     }
-
 
 
     public function show($id)
@@ -99,7 +102,6 @@ class OrderController extends Controller
             $isCorporate = $request->filled('company_name');
             $hasEmail = $request->filled('sender_email');
 
-            // 🔹 1. Əgər company_name varsa → email mütləq olmalıdır
             if ($isCorporate && !$hasEmail) {
                 return response()->json([
                     'status' => 'error',
@@ -107,7 +109,6 @@ class OrderController extends Controller
                 ], 422);
             }
 
-            // 🔹 2. Əgər user_code varsa → mövcud istifadəçini tap
             if ($request->filled('user_code')) {
                 $user = User::where('user_code', $request->user_code)->firstOrFail();
 
@@ -122,7 +123,6 @@ class OrderController extends Controller
                 $data['user_id']          = $user->id;
             }
 
-            // 🔹 3. Əgər company_name varsa → corporate user
             elseif ($isCorporate) {
                 $user = User::where('email', $data['sender_email'])->first();
 
@@ -151,7 +151,6 @@ class OrderController extends Controller
                 $data['company_name'] = $user->name;
             }
 
-            // 🔹 4. Əgər company_name YOXDUR, amma email VAR → individual user
             elseif ($hasEmail) {
                 $user = User::where('email', $data['sender_email'])->first();
 
@@ -179,13 +178,11 @@ class OrderController extends Controller
                 $data['user_id'] = $user->id;
             }
 
-            // 🔹 5. Əgər nə company_name, nə də email varsa → user yaratma
             else {
                 $user = null;
                 $data['user_id'] = null;
             }
 
-            // 🔹 6. Status və source təyin et
             $status = OrderStatus::where('key', 'new')->firstOrFail();
             $data['status_id'] = $status->id;
 
@@ -199,7 +196,6 @@ class OrderController extends Controller
             $data['source_id']  = OrderSource::where('name', $sourceName)->value('id');
             $data['created_by'] = auth()->id();
 
-            // 🔹 7. Order yaradılır
             $order = Order::create($data);
 
             if ($request->has('extra_services')) {
@@ -262,6 +258,49 @@ class OrderController extends Controller
             'data' => $order->load(['status', 'extraServices'])
         ]);
     }
+
+    public function assignCourier(Request $request, $id)
+    {
+        $order = Order::find($id);
+
+        if (!$order) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Sifariş tapılmadı',
+                'data' => null
+            ], 404);
+        }
+
+        $validated = $request->validate([
+            'courier_id' => 'required|integer|exists:users,id',
+        ]);
+
+        $courier = User::where('id', $validated['courier_id'])
+            ->whereHas('role', fn($q) => $q->where('name', 'courier'))
+            ->first();
+
+        if (!$courier) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Seçilən istifadəçi kuryer deyil',
+                'data' => null
+            ], 422);
+        }
+
+        $order->courier_id = $courier->id;
+        $order->save();
+
+        CacheService::clearByPrefix('orders');
+
+        Log::info("Sifarişə kuryer təyin olundu: Order #{$order->id} → Courier #{$courier->id}");
+
+        return response()->json([
+            'status' => true,
+            'message' => "Kuryer (#{$courier->id}) sifarişə (#{$order->id}) uğurla təyin olundu",
+            'data' => $order->load(['status', 'source', 'extraServices'])
+        ]);
+    }
+
 
 
     public function updateDelivery(UpdateDeliveryRequest $request, $id)
