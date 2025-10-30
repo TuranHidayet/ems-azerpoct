@@ -94,6 +94,11 @@ public function show($id)
         $plainPassword = $validated['password'] ?? Str::random(10);
         $validated['password'] = Hash::make($plainPassword);
 
+        if ($isCorporate) {
+            $corporateRole = \App\Models\Role::where('name', 'corporate')->first();
+            $validated['role_id'] = $corporateRole ? $corporateRole->id : null;
+        }
+
         // User yarat
         $user = User::create([
             'name' => $name,
