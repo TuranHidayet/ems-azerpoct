@@ -49,6 +49,9 @@ class Order extends Model
 
         'created_by',
 
+        'picked_up_date',
+        'picked_up_time',
+
         'delivery_date',
         'delivery_time',
         'received_by',
@@ -114,6 +117,7 @@ class Order extends Model
     {
         return $this->hasOne(Invoice::class, 'order_id');
     }
+
 
     protected static function booted()
     {

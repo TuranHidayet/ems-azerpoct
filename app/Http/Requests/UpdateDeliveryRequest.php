@@ -14,16 +14,11 @@ class UpdateDeliveryRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'qaime_number' => 'sometimes|nullable|string|max:255',
             'delivery_date' => 'sometimes|nullable|date',
-            'delivery_time' => 'sometimes|nullable',
+            'delivery_time' => 'sometimes|nullable|string|max:10',
             'received_by' => 'sometimes|nullable|string|max:255',
-            'delivery_note' => 'sometimes|nullable|string',
-            'courier_id' => 'sometimes|nullable|integer|exists:users,id',
+            'delivery_note' => 'sometimes|nullable|string|max:500',
             'promo_code' => 'sometimes|nullable|string|max:50',
-            'invoice_image' => 'sometimes|nullable|string',
-            'sms_notification' => 'sometimes|nullable|boolean',
-            'status_id' => 'sometimes|nullable|exists:order_statuses,id',
         ];
     }
 }

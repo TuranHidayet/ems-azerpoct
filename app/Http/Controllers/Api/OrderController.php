@@ -59,7 +59,6 @@ class OrderController extends Controller
         ]);
     }
 
-
     public function show($id)
     {
         $order = Order::with(['status', 'source', 'extraServices'])->find($id);
@@ -222,8 +221,6 @@ class OrderController extends Controller
         }
     }
 
-
-
     public function update(UpdateOrderRequest $request, $id)
     {
         $order = Order::find($id);
@@ -297,10 +294,43 @@ class OrderController extends Controller
         return response()->json([
             'status' => true,
             'message' => "Kuryer (#{$courier->id}) sifarişə (#{$order->id}) uğurla təyin olundu",
-            'data' => $order->load(['status', 'source', 'extraServices'])
+            'data' => $order->load(['status', 'source', 'extraServices', 'courier'])
         ]);
     }
 
+    public function sendOrder(Request $request, $id)
+    {
+        $order = Order::findOrFail($id);
+
+        $validated = $request->validate([
+            'invoice_number' => 'required|string|max:255',
+            'invoice_image' => 'nullable|string',
+            'picked_up_date' => 'nullable|date',
+            'picked_up_time' => 'nullable|string',
+            'sms_notification' => 'nullable|boolean',
+            'courier_id' => 'nullable|exists:users,id',
+        ]);
+
+        if (!empty($validated['invoice_image'])) {
+            $image = base64_decode($validated['invoice_image']);
+            $fileName = 'invoice_' . time() . '.png';
+            Storage::disk('public')->put('invoices/' . $fileName, $image);
+            $validated['invoice_image'] = 'invoices/' . $fileName;
+        }
+
+        $validated['picked_up_date'] = now()->toDateString();
+        $validated['picked_up_time'] = now()->format('H:i');
+
+        $validated['status_id'] = OrderStatus::where('key', 'assigned')->value('id');
+
+        $order->update($validated);
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Sifariş yola salındı və status dəyişdirildi.',
+            'data' => $order->fresh(),
+        ]);
+    }
 
 
     public function updateDelivery(UpdateDeliveryRequest $request, $id)
@@ -317,29 +347,12 @@ class OrderController extends Controller
         }
 
         $validated = $request->validated();
-
-        if (!empty($validated['invoice_image'])) {
-            $image = base64_decode($validated['invoice_image']);
-            $fileName = 'invoice_' . time() . '.png';
-            Storage::disk('public')->put('invoices/' . $fileName, $image);
-            $validated['invoice_image'] = 'invoices/' . $fileName;
-        }
-
-        if (!empty($validated['courier_id'])) {
-            $courier = User::where('id', $validated['courier_id'])
-                ->whereHas('role', fn($q) => $q->where('name', 'courier'))
-                ->firstOrFail();
-            $validated['courier_id'] = $courier->id;
-        }
-
         $order->update($validated);
 
-        $perPageOptions = [15, 20, 50];
-        foreach ($perPageOptions as $perPage) {
+        // Keşi təmizləmək (opsional)
+        foreach ([15, 20, 50] as $perPage) {
             Cache::forget("orders_perPage_{$perPage}");
         }
-
-        event(new OrderCreated($order));
 
         Log::info("Sifariş çatdırılma məlumatları yeniləndi: #{$id}", $validated);
 
@@ -377,7 +390,6 @@ class OrderController extends Controller
             'data' => $order->load('status')
         ]);
     }
-
 
     public function destroy($id)
     {
