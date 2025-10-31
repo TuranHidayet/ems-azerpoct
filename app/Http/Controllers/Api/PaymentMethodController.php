@@ -122,7 +122,7 @@ class PaymentMethodController extends Controller
     {
         $method = PaymentMethod::findOrFail($id);
 
-        if (($method->is_deleted = 0)) {
+        if (($method->is_deleted == 0)) {
             $method->is_deleted = 1;
             $method->save();
         }

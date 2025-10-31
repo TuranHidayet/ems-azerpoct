@@ -78,6 +78,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('{id}', [OrderController::class, 'destroy']);
         Route::post('{id}/assign-courier', [OrderController::class, 'assignCourier']);
         Route::put('{order}/status', [OrderController::class, 'updateStatus']);
+        Route::post('{id}/send', [OrderController::class, 'sendOrder']);
         Route::put('{id}/delivery', [OrderController::class, 'updateDelivery']);
         Route::post('{id}/restore', [OrderController::class, 'restore']);
     });
