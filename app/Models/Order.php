@@ -58,6 +58,7 @@ class Order extends Model
         'delivery_note',
         'courier_id',
         'promo_code',
+        'invoice_number',
         'invoice_image',
         'sms_notification',
     ];

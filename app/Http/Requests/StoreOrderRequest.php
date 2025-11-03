@@ -73,6 +73,7 @@ class StoreOrderRequest extends FormRequest
             'delivery_note' => 'nullable|string',
             'courier_id' => 'nullable|integer|exists:users,id',
             'promo_code' => 'nullable|string|max:50',
+            'invoice_number' => 'nullable|string|max:50',
             'invoice_image' => 'nullable|string|max:255',
             'sms_notification' => 'nullable|boolean',
         ];

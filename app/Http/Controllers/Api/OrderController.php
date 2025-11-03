@@ -356,7 +356,6 @@ class OrderController extends Controller
         $validated = $request->validated();
         $order->update($validated);
 
-        // Keşi təmizləmək (opsional)
         foreach ([15, 20, 50] as $perPage) {
             Cache::forget("orders_perPage_{$perPage}");
         }
