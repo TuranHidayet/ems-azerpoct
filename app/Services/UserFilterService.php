@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
+use Carbon\Carbon;
 
 class UserFilterService
 {
@@ -14,7 +15,15 @@ class UserFilterService
      */
     public function filter(array $filters)
     {
-        $query = User::with('role', 'passwordLogs');
+        $query = User::with('role', 'passwordLogs')
+            ->where('is_deleted', 0)
+            ->where(function($q) {
+                $q->whereDoesntHave('role')
+                    ->orWhereHas('role', function($q2) {
+                        $q2->where('name', '!=', 'admin')
+                            ->where('name', '!=', 'dispatcher');
+                    });
+            });
 
         // Name filter
         if (!empty($filters['name'])) {
@@ -51,6 +60,13 @@ class UserFilterService
             $query->whereHas('invoices', function ($q) use ($filters) {
                 $q->where('invoice_number', 'like', '%' . $filters['invoice'] . '%');
             });
+        }
+
+        if (!empty($filters['from']) && !empty($filters['to'])) {
+            $query->whereBetween('created_at', [
+                Carbon::parse($filters['from'])->startOfDay(),
+                Carbon::parse($filters['to'])->endOfDay(),
+            ]);
         }
 
         // Sorting

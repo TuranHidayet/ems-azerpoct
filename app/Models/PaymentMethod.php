@@ -17,6 +17,11 @@ class PaymentMethod extends Model
         return $this->hasMany(PaymentMethodTranslation::class);
     }
 
+    public function getNameAttribute()
+    {
+        return $this->translations->where('locale', 'az')->first()?->name ?? null;
+    }
+
     public function translate($locale = null)
     {
         $locale = $locale ?? app()->getLocale();

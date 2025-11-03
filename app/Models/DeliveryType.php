@@ -15,6 +15,11 @@ class DeliveryType extends Model
         return $this->hasMany(DeliveryTypeTranslation::class);
     }
 
+    public function getNameAttribute()
+    {
+        // burda misal üçün 'az' dilini qaytarır
+        return $this->translations->where('locale', 'az')->first()?->name ?? null;
+    }
     public function translate($locale = null)
     {
         $locale = $locale ?? app()->getLocale();

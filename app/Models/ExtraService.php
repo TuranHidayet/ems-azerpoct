@@ -16,6 +16,11 @@ class ExtraService extends Model
         return $this->hasMany(ExtraServiceTranslation::class);
     }
 
+    public function getNameAttribute()
+    {
+        return $this->translations->where('locale', 'az')->first()?->name ?? null;
+    }
+
     public function translate($locale = null)
     {
         $locale = $locale ?? app()->getLocale();

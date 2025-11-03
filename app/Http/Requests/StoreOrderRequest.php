@@ -53,7 +53,7 @@ class StoreOrderRequest extends FormRequest
             // shipment
             'delivery_type_id' => 'required|exists:delivery_types,id',
             'package_type_id'  => 'required|exists:package_types,id',
-            'weight' => 'nullable|numeric|min:0',
+            'weight' => 'nullable|numeric|min:0|max:30',
             'dimensions' => 'nullable|string|max:255',
 
             // payment

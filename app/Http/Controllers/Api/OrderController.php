@@ -61,7 +61,14 @@ class OrderController extends Controller
 
     public function show($id)
     {
-        $order = Order::with(['status', 'source', 'extraServices'])->find($id);
+        $order = Order::with([
+            'status',
+            'source',
+            'extraServices.translations',
+            'deliveryType.translations',
+            'paymentMethod.translations',
+            'packageType.translations',
+        ])->find($id);
 
         if (!$order) {
             Log::warning("Sifariş tapılmadı: #{$id}");
