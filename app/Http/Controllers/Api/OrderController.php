@@ -263,80 +263,85 @@ class OrderController extends Controller
         ]);
     }
 
-    public function assignCourier(Request $request, $id)
-    {
-        $order = Order::find($id);
-
-        if (!$order) {
-            return response()->json([
-                'status' => false,
-                'message' => 'Sifariş tapılmadı',
-                'data' => null
-            ], 404);
-        }
-
-        $validated = $request->validate([
-            'courier_id' => 'required|integer|exists:users,id',
-        ]);
-
-        $courier = User::where('id', $validated['courier_id'])
-            ->whereHas('role', fn($q) => $q->where('name', 'courier'))
-            ->first();
-
-        if (!$courier) {
-            return response()->json([
-                'status' => false,
-                'message' => 'Seçilən istifadəçi kuryer deyil',
-                'data' => null
-            ], 422);
-        }
-
-        $order->courier_id = $courier->id;
-        $order->save();
-
-        CacheService::clearByPrefix('orders');
-
-        Log::info("Sifarişə kuryer təyin olundu: Order #{$order->id} → Courier #{$courier->id}");
-
-        return response()->json([
-            'status' => true,
-            'message' => "Kuryer (#{$courier->id}) sifarişə (#{$order->id}) uğurla təyin olundu",
-            'data' => $order->load(['status', 'source', 'extraServices', 'courier'])
-        ]);
-    }
+//    public function assignCourier(Request $request, $id)
+//    {
+//        $order = Order::find($id);
+//
+//        if (!$order) {
+//            return response()->json([
+//                'status' => false,
+//                'message' => 'Sifariş tapılmadı',
+//                'data' => null
+//            ], 404);
+//        }
+//
+//        $validated = $request->validate([
+//            'courier_id' => 'required|integer|exists:users,id',
+//        ]);
+//
+//        $courier = User::where('id', $validated['courier_id'])
+//            ->whereHas('role', fn($q) => $q->where('name', 'courier'))
+//            ->first();
+//
+//        if (!$courier) {
+//            return response()->json([
+//                'status' => false,
+//                'message' => 'Seçilən istifadəçi kuryer deyil',
+//                'data' => null
+//            ], 422);
+//        }
+//
+//        $order->courier_id = $courier->id;
+//        $order->save();
+//
+//        CacheService::clearByPrefix('orders');
+//
+//        Log::info("Sifarişə kuryer təyin olundu: Order #{$order->id} → Courier #{$courier->id}");
+//
+//        return response()->json([
+//            'status' => true,
+//            'message' => "Kuryer (#{$courier->id}) sifarişə (#{$order->id}) uğurla təyin olundu",
+//            'data' => $order->load(['status', 'source', 'extraServices', 'courier'])
+//        ]);
+//    }
 
     public function sendOrder(Request $request, $id)
     {
         $order = Order::findOrFail($id);
 
         $validated = $request->validate([
-            'invoice_number' => 'required|string|max:255',
-            'invoice_image' => 'nullable|string',
-            'picked_up_date' => 'nullable|date',
-            'picked_up_time' => 'nullable|string',
-            'sms_notification' => 'nullable|boolean',
-            'courier_id' => 'nullable|exists:users,id',
+            'invoice_number'     => 'required|string|max:255',
+            'invoice_image'      => 'nullable|string',
+            'sms_notification'   => 'nullable|boolean',
+            'courier_id'         => 'nullable|exists:users,id',
         ]);
 
         if (!empty($validated['invoice_image'])) {
             $image = base64_decode($validated['invoice_image']);
             $fileName = 'invoice_' . time() . '.png';
             Storage::disk('public')->put('invoices/' . $fileName, $image);
-            $validated['invoice_image'] = 'invoices/' . $fileName;
+
+            // ✅ Bura DƏYİŞİKLİK EDİRİK — tam URL qaytarırıq
+            $validated['invoice_image'] = asset('storage/invoices/' . $fileName);
         }
 
         $validated['picked_up_date'] = now()->toDateString();
         $validated['picked_up_time'] = now()->format('H:i');
 
-        $validated['status_id'] = OrderStatus::where('key', 'assigned')->value('id');
+        if (!empty($validated['courier_id'])) {
+            $validated['status_id'] = OrderStatus::where('key', 'assigned')->value('id');
+        }
 
         $order->update($validated);
 
-        $order->refresh()->load('courier:id,name');
+        $order->refresh()->load([
+            'courier:id,name',
+            'status.translations'
+        ]);
 
         return response()->json([
             'status' => true,
-            'message' => 'Sifariş yola salındı və status dəyişdirildi.',
+            'message' => 'Sifariş yola salındı, kuryer təyin edildi.',
             'data' => $order,
         ]);
     }
