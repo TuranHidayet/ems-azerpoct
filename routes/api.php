@@ -86,6 +86,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // User management
     Route::prefix('users')->group(function () {
         Route::get('/admins', [UserController::class, 'adminUsers']);
+        Route::get('/dispatchers', [UserController::class, 'dispatchers']);
         Route::get('/couriers', [UserController::class, 'getCouriers']);
         Route::get('/corporates', [UserController::class, 'getCorporates']);
         Route::get('/individuals', [UserController::class, 'getIndividuals']);
@@ -102,7 +103,7 @@ Route::middleware('auth:sanctum')->group(function () {
     });
     Route::apiResource('permissions', PermissionController::class);
     Route::apiResource('permission-links', PermissionLinkController::class);
-    Route::apiResource('frontend-links', FrontendLinkController::class);
+//    Route::apiResource('frontend-links', FrontendLinkController::class);
 
     // Invoice management
     Route::prefix('invoices')->group(function () {

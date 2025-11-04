@@ -332,13 +332,14 @@ class OrderController extends Controller
 
         $order->update($validated);
 
+        $order->refresh()->load('courier:id,name');
+
         return response()->json([
             'status' => true,
             'message' => 'Sifariş yola salındı və status dəyişdirildi.',
-            'data' => $order->fresh(),
+            'data' => $order,
         ]);
     }
-
 
     public function updateDelivery(UpdateDeliveryRequest $request, $id)
     {
