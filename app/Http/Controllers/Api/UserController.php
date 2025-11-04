@@ -56,9 +56,7 @@ class UserController extends Controller
         ]);
     }
 
-
-
-public function show($id)
+    public function show($id)
     {
         $user = User::with('role')->findOrFail($id);
 
@@ -86,11 +84,9 @@ public function show($id)
             'role_id' => 'nullable|exists:roles,id',
         ]);
 
-        // Tip company_name-ə əsasən təyin olunur
         $isCorporate = !empty($validated['company_name']);
         $name = $isCorporate ? $validated['company_name'] : $validated['name'];
 
-        // Password yoxdursa random yarat
         $plainPassword = $validated['password'] ?? Str::random(10);
         $validated['password'] = Hash::make($plainPassword);
 
@@ -99,7 +95,6 @@ public function show($id)
             $validated['role_id'] = $corporateRole ? $corporateRole->id : null;
         }
 
-        // User yarat
         $user = User::create([
             'name' => $name,
             'email' => $validated['email'] ?? null,
@@ -113,13 +108,11 @@ public function show($id)
             'role_id' => $validated['role_id'] ?? null,
         ]);
 
-        // Parol tarixçəsi
         \App\Models\UserPasswordLog::create([
             'user_id' => $user->id,
             'password' => $plainPassword,
         ]);
 
-        // Profil yarad
         \App\Models\Profile::create([
             'user_id' => $user->id,
             'fullname' => $user->name,
@@ -143,7 +136,6 @@ public function show($id)
             ]
         ], 201);
     }
-
 
     public function update(UpdateUserRequest $request, $id)
     {
@@ -206,6 +198,17 @@ public function show($id)
         ]);
     }
 
+    public function dispatchers()
+    {
+        $dispatchers = User::dispatchers()->get();
+
+        return response()->json([
+            'message' => 'Dispetcherlər uğurla göstərildi',
+            'status' => true,
+            'data' => $dispatchers
+        ]);
+    }
+
     public function getCouriers()
     {
         $couriers = User::couriers()->get();
@@ -235,7 +238,6 @@ public function show($id)
             'data' => $individuals
         ]);
     }
-
 
     public function destroy($id)
     {
