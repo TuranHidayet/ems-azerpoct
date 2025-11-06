@@ -82,6 +82,9 @@ class UserController extends Controller
             'floor' => 'nullable|string|max:50',
             'apartment' => 'nullable|string|max:50',
             'role_id' => 'nullable|exists:roles,id',
+            'voen' => 'nullable|string|max:15|unique:users,voen',
+            'contract_number' => 'nullable|string|max:255|unique:users,contract_number',
+            'contract_date' => 'nullable|date',
         ]);
 
         $isCorporate = !empty($validated['company_name']);
@@ -106,6 +109,9 @@ class UserController extends Controller
             'floor' => $validated['floor'] ?? null,
             'apartment' => $validated['apartment'] ?? null,
             'role_id' => $validated['role_id'] ?? null,
+            'voen' => $validated['voen'] ?? null,
+            'contract_number' => $validated['contract_number'] ?? null,
+            'contract_date' => $validated['contract_date'] ?? null,
         ]);
 
         \App\Models\UserPasswordLog::create([

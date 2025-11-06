@@ -25,6 +25,9 @@ class User extends Authenticatable implements MustVerifyEmail
         'role_id',
         'is_deleted',
         'type',
+        'voen',
+        'contract_number',
+        'contract_date',
     ];
 
     protected $hidden = [
@@ -174,4 +177,7 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $query->where('type', 'corporate');
     }
+
 }
+
+

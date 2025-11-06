@@ -32,30 +32,60 @@ class OrderController extends Controller
         $page = $request->get('page', 1);
         $filters = $request->all();
 
-        $cacheKey = "orders_perPage_{$perPage}page{$page}filters" . md5(json_encode($filters));
+        $cacheKey = "orders_perPage_{$perPage}_page_{$page}_filters_" . md5(json_encode($filters));
 
         CacheService::trackKey('orders', $cacheKey);
 
         $ordersArray = Cache::remember($cacheKey, 60, function () use ($filters, $perPage) {
+
             $filters['per_page'] = $perPage;
 
             $paginator = (new OrderFilterService())->filter($filters);
 
-            $paginator->getCollection()->transform(function ($order) {
-                return $order->is_deleted ? 0 : $order;
-            })->filter();
+            $paginator->setCollection(
+                $paginator->getCollection()
+                    ->filter(fn ($order) => $order->is_deleted == 0)
+            );
 
             return $paginator->toArray();
         });
 
         foreach ($ordersArray['data'] as &$order) {
-            $order['created_at'] = Carbon::parse($order['created_at'])->format('d.m.Y H:i');
+            $order['created_at'] = \Carbon\Carbon::parse($order['created_at'])->format('d.m.Y H:i');
         }
 
         return response()->json([
             'status'  => true,
             'message' => 'Sifarişlər siyahısı',
             'data'    => $ordersArray,
+        ]);
+    }
+
+    public function ordersGroupedByCompany()
+    {
+        $cacheKey = "orders_grouped_by_company";
+
+        $orders = Cache::remember($cacheKey, 3600, function () {
+            return Order::with([
+                "user:id,name",
+                "courier:id,name",
+                "deliveryType.translations:id,delivery_type_id,name",
+                "packageType.translations:id,package_type_id,name",
+                "paymentMethod.translations:id,payment_method_id,name",
+                "status.translations:id,order_status_id,title",
+            ])
+                ->whereNotNull('company_name')
+                ->orderBy('company_name')
+                ->get()
+                ->groupBy('company_name');
+        });
+
+        CacheService::trackKey('orders', $cacheKey);
+
+        return response()->json([
+            "status" => true,
+            "message" => "Sifarişlər şirkətlərə görə",
+            "data" => $orders
         ]);
     }
 
@@ -241,92 +271,90 @@ class OrderController extends Controller
             ], 404);
         }
 
-        $validated = $request->validated();
-        $order->update($validated);
+        $data = $request->validated();
 
-        if (!empty($validated['extra_services'])) {
-            $order->extraServices()->sync($validated['extra_services']);
+        if ($request->has('extra_services')) {
+            $order->extraServices()->sync($request->extra_services);
         }
 
-        foreach ([15, 20, 50] as $perPage) {
-            Cache::forget("orders_perPage_{$perPage}");
-        }
+        $order->update($data);
 
-        event(new OrderCreated($order));
+        CacheService::clearByPrefix('orders');
 
-        Log::info("Sifariş yeniləndi: #{$id}", $validated);
+        Log::info("Sifariş yeniləndi: #{$order->id}");
 
         return response()->json([
             'status' => true,
             'message' => 'Sifariş uğurla yeniləndi',
-            'data' => $order->load(['status', 'extraServices'])
-        ]);
+            'data' => $order->load(['status', 'source', 'extraServices'])
+        ], 200);
     }
 
-//    public function assignCourier(Request $request, $id)
-//    {
-//        $order = Order::find($id);
-//
-//        if (!$order) {
-//            return response()->json([
-//                'status' => false,
-//                'message' => 'Sifariş tapılmadı',
-//                'data' => null
-//            ], 404);
-//        }
-//
-//        $validated = $request->validate([
-//            'courier_id' => 'required|integer|exists:users,id',
-//        ]);
-//
-//        $courier = User::where('id', $validated['courier_id'])
-//            ->whereHas('role', fn($q) => $q->where('name', 'courier'))
-//            ->first();
-//
-//        if (!$courier) {
-//            return response()->json([
-//                'status' => false,
-//                'message' => 'Seçilən istifadəçi kuryer deyil',
-//                'data' => null
-//            ], 422);
-//        }
-//
-//        $order->courier_id = $courier->id;
-//        $order->save();
-//
-//        CacheService::clearByPrefix('orders');
-//
-//        Log::info("Sifarişə kuryer təyin olundu: Order #{$order->id} → Courier #{$courier->id}");
-//
-//        return response()->json([
-//            'status' => true,
-//            'message' => "Kuryer (#{$courier->id}) sifarişə (#{$order->id}) uğurla təyin olundu",
-//            'data' => $order->load(['status', 'source', 'extraServices', 'courier'])
-//        ]);
-//    }
+    public function assignCourier(Request $request, $id)
+    {
+        $order = Order::find($id);
+
+        if (!$order) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Sifariş tapılmadı',
+                'data' => null
+            ], 404);
+        }
+
+        $validated = $request->validate([
+            'courier_id' => 'required|integer|exists:users,id',
+        ]);
+
+        $courier = User::where('id', $validated['courier_id'])
+            ->whereHas('role', fn($q) => $q->where('name', 'courier'))
+            ->first();
+
+        if (!$courier) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Seçilən istifadəçi kuryer deyil',
+                'data' => null
+            ], 422);
+        }
+
+        $order->courier_id = $courier->id;
+        $order->save();
+
+        CacheService::clearByPrefix('orders');
+
+        Log::info("Sifarişə kuryer təyin olundu: Order #{$order->id} → Courier #{$courier->id}");
+
+        return response()->json([
+            'status' => true,
+            'message' => "Kuryer (#{$courier->id}) sifarişə (#{$order->id}) uğurla təyin olundu",
+            'data' => $order->load(['status', 'source', 'extraServices', 'courier'])
+        ]);
+    }
 
     public function sendOrder(Request $request, $id)
     {
         $order = Order::findOrFail($id);
 
         $validated = $request->validate([
-            'invoice_number'     => 'required|string|max:255',
-            'invoice_image'      => 'nullable|string',
-            'sms_notification'   => 'nullable|boolean',
-            'courier_id'         => 'nullable|exists:users,id',
+            'invoice_number'   => 'required|string|max:255',
+            'invoice_image'    => 'nullable|string',
+            'sms_notification' => 'nullable|boolean',
+            'courier_id'       => 'nullable|exists:users,id',
         ]);
 
         if (!empty($validated['invoice_image'])) {
             $image = base64_decode($validated['invoice_image']);
             $fileName = 'invoice_' . time() . '.png';
-            Storage::disk('public')->put('invoices/' . $fileName, $image);
+            Storage::disk('public')->put("invoices/{$fileName}", $image);
 
-            // ✅ Bura DƏYİŞİKLİK EDİRİK — tam URL qaytarırıq
-            $validated['invoice_image'] = asset('storage/invoices/' . $fileName);
+            $validated['invoice_image'] = asset("storage/invoices/{$fileName}");
         }
 
         $validated['picked_up_date'] = now()->toDateString();
         $validated['picked_up_time'] = now()->format('H:i');
+
+        $oldStatus = $order->status?->key;
 
         if (!empty($validated['courier_id'])) {
             $validated['status_id'] = OrderStatus::where('key', 'assigned')->value('id');
@@ -334,15 +362,16 @@ class OrderController extends Controller
 
         $order->update($validated);
 
-        $order->refresh()->load([
-            'courier:id,name',
-            'status.translations'
-        ]);
+        if (isset($validated['status_id']) && $oldStatus !== $order->status?->key) {
+            event(new OrderStatusChanged($order, $oldStatus, $order->status?->key));
+        }
+
+        CacheService::clearByPrefix('orders');
 
         return response()->json([
             'status' => true,
             'message' => 'Sifariş yola salındı, kuryer təyin edildi.',
-            'data' => $order,
+            'data' => $order->fresh()->load(['courier:id,name', 'status.translations']),
         ]);
     }
 
@@ -362,9 +391,7 @@ class OrderController extends Controller
         $validated = $request->validated();
         $order->update($validated);
 
-        foreach ([15, 20, 50] as $perPage) {
-            Cache::forget("orders_perPage_{$perPage}");
-        }
+        CacheService::clearByPrefix('orders');
 
         Log::info("Sifariş çatdırılma məlumatları yeniləndi: #{$id}", $validated);
 
@@ -387,10 +414,7 @@ class OrderController extends Controller
         $order->status_id = $newStatus->id;
         $order->save();
 
-        $perPageOptions = [15, 20, 50];
-        foreach ($perPageOptions as $perPage) {
-            Cache::forget("orders_perPage_{$perPage}");
-        }
+        CacheService::clearByPrefix('orders');
 
         event(new OrderStatusChanged($order, $oldStatus, $newStatus->key));
 
@@ -416,28 +440,18 @@ class OrderController extends Controller
             ], 404);
         }
 
-        $order->is_deleted = 1;
-        $order->save();
+        // ✅ soft delete (is_deleted = 1)
+        $order->update(['is_deleted' => 1]);
 
-        $perPageOptions = [15, 20, 50];
-        $allPages = range(1, 20);
-        $allFilters = [''];
+        // ✅ bütün orders cache-lərini silirik
+        CacheService::clearByPrefix('orders');
 
-        foreach ($perPageOptions as $perPage) {
-            foreach ($allPages as $page) {
-                foreach ($allFilters as $filter) {
-                    $cacheKey = "orders_perPage_{$perPage}_page_{$page}_filter_" . md5($filter);
-                    Cache::forget($cacheKey);
-                }
-            }
-        }
-
-        Log::info("Sifariş silindi (is_deleted=1): #{$id}");
+        Log::info("Sifariş silindi (is_deleted = 1): #{$id}");
 
         return response()->json([
-            'status' => true,
+            'status'  => true,
             'message' => 'Sifariş uğurla silindi',
-            'data' => null
+            'data'    => null
         ]);
     }
 
@@ -445,31 +459,17 @@ class OrderController extends Controller
     {
         $order = Order::withoutGlobalScope('not_deleted')->findOrFail($id);
 
-        $order->is_deleted = 0;
-        $order->save();
+        $order->update(['is_deleted' => 0]);
 
-
-        $perPageOptions = [15, 20, 50];
-        $allPages = range(1, 20);
-        $allFilters = [''];
-
-        foreach ($perPageOptions as $perPage) {
-            foreach ($allPages as $page) {
-                foreach ($allFilters as $filter) {
-                    $cacheKey = "orders_perPage_{$perPage}_page_{$page}_filter_" . md5($filter);
-                    Cache::forget($cacheKey);
-                }
-            }
-        }
+        CacheService::clearByPrefix('orders');
 
         Log::info("Sifariş bərpa edildi: #{$order->id}");
-
-        $order->refresh();
 
         return response()->json([
             'status' => true,
             'message' => 'Sifariş uğurla bərpa edildi',
-            'data' => $order
+            'data' => $order->fresh()
         ]);
     }
+
 }

@@ -72,6 +72,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Order management
     Route::prefix('orders')->group(function () {
         Route::get('/', [OrderController::class, 'index']);
+        Route::get('/group-by-company', [OrderController::class, 'ordersGroupedByCompany']);
         Route::post('/', [OrderController::class, 'store']);
         Route::get('{id}', [OrderController::class, 'show']);
         Route::put('{id}', [OrderController::class, 'update']);
