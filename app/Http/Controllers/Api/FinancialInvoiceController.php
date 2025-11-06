@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Exports\FinancialInvoiceExport;
 use App\Models\User;
+use App\Models\Setting;
 use App\Services\FinancialInvoiceBuilderService;
 use PDF;
 
@@ -40,10 +41,9 @@ class FinancialInvoiceController extends Controller
         $validated = $request->validated();
         $clientId = $validated['client_id'];
 
-        // Müştəriləri tapırıq
         $clients = $clientId === 'all'
             ? User::where('is_deleted', 0)->get()
-            : User::where('id', (int) $clientId)->get();
+            : User::where('id', (int)$clientId)->get();
 
         $invoices = [];
 
@@ -86,8 +86,7 @@ class FinancialInvoiceController extends Controller
                 ]);
 
                 foreach ($orders as $order) {
-                    // 🟢 Əsas göndəriş xidməti
-                    $amountWithoutVat = (float) $order->price;
+                    $amountWithoutVat = (float)$order->price;
                     $vatAmount = round($amountWithoutVat * ($vatPercent / 100), 2);
                     $amountWithVat = $amountWithoutVat + $vatAmount;
 
@@ -112,7 +111,7 @@ class FinancialInvoiceController extends Controller
                         'amount_with_vat'      => $amountWithVat,
                     ]);
 
-                    // 🔗 Əgər bu order-ə aid extra service-lər varsa pivotdan gətiririk
+                    // Extra service-ləri əlavə et
                     $extraServices = DB::table('order_extra_service')
                         ->join('extra_services', 'order_extra_service.extra_service_id', '=', 'extra_services.id')
                         ->where('order_extra_service.order_id', $order->id)
@@ -136,21 +135,37 @@ class FinancialInvoiceController extends Controller
                     }
                 }
 
+                // 🟢 Total-ları yenilə
                 $invoice->recalcTotals();
-                $invoices[] = $invoice->load('items.extraService');
+
+                // 🟢 Lazım olan relation-ları yüklə
+                $invoices[] = $invoice->load([
+                    'items.extraService',
+                    'client:id,name,address,phone,voen,contract_number,contract_date'
+                ]);
             }
         });
 
-        $message = $clientId === 'all'
-            ? 'Bütün müştərilər üçün fakturalar yaradıldı.'
-            : 'Hesab-faktura uğurla yaradıldı.';
+        $companySettings = [
+            "company_name"  => setting('company_name'),
+            "voen"          => setting('company_voen'),
+            "address"       => setting('company_address'),
+            "phone"         => setting('company_phone'),
+            "email"         => setting('company_email'),
+        ];
 
         return response()->json([
-            'message' => $message,
-            'data'    => $invoices,
+            'message' => $clientId === 'all'
+                ? 'Bütün müştərilər üçün fakturalar yaradıldı.'
+                : 'Hesab-faktura uğurla yaradıldı.',
+            "data"     => [
+                "invoices" => $invoices,
+                "company"  => $companySettings
+            ],
             'status'  => 'success',
         ], 201);
     }
+
 
 
     public function addExtraCost(AddExtraCostRequest $request, FinancialInvoice $financialInvoice)

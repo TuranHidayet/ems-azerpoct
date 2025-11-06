@@ -21,7 +21,7 @@ class OrderStatusChanged
     public $order;
     public $oldStatus;
     public $newStatus;
-    public function __construct(Order $order, string $oldStatus, string $newStatus)
+    public function __construct(Order $order, ?string $oldStatus, string $newStatus)
     {
         $this->order = $order;
         $this->oldStatus = $oldStatus;

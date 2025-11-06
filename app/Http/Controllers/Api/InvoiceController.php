@@ -35,44 +35,44 @@ class InvoiceController extends Controller
         ]);
     }
 
-//    public function store(StoreInvoiceRequest $request)
-//    {
-//        try {
-//            $order = Order::findOrFail($request->order_id);
-//
-//            $date = date('Ymd');
-//            $lastInvoice = Invoice::whereDate('created_at', now()->toDateString())->latest('id')->first();
-//            $nextNumber = $lastInvoice ? $lastInvoice->id + 1 : 1;
-//            $invoiceNumber = 'EMS-' . $date . '-' . str_pad($nextNumber, 4, '0', STR_PAD_LEFT);
-//
-//            do {
-//                $barcode = str_pad(rand(0, 999999999999), 12, '0', STR_PAD_LEFT);
-//            } while (Invoice::where('barcode', $barcode)->exists());
-//
-//            $invoice = Invoice::create([
-//                'order_id' => $order->id,
-//                'invoice_number' => $invoiceNumber,
-//                'barcode' => $barcode,
-//                'is_processed' => false,
-//            ]);
-//
-//            Log::info('Yeni qaimə yaradıldı: ' . $invoice->invoice_number);
-//
-//            return response()->json([
-//                'status' => 'success',
-//                'message' => 'Qaimə uğurla yaradıldı.',
-//                'data' => $invoice->load('order', 'items'),
-//            ], 201);
-//        } catch (\Exception $e) {
-//            Log::error('Qaimə yaradılarkən xəta: ' . $e->getMessage());
-//
-//            return response()->json([
-//                'status' => false,
-//                'message' => 'Qaimə yaradılarkən xəta baş verdi.',
-//                'data' => null,
-//            ], 500);
-//        }
-//    }
+    public function store(StoreInvoiceRequest $request)
+    {
+        try {
+            $order = Order::findOrFail($request->order_id);
+
+            $date = date('Ymd');
+            $lastInvoice = Invoice::whereDate('created_at', now()->toDateString())->latest('id')->first();
+            $nextNumber = $lastInvoice ? $lastInvoice->id + 1 : 1;
+            $invoiceNumber = 'EMS-' . $date . '-' . str_pad($nextNumber, 4, '0', STR_PAD_LEFT);
+
+            do {
+                $barcode = str_pad(rand(0, 999999999999), 12, '0', STR_PAD_LEFT);
+            } while (Invoice::where('barcode', $barcode)->exists());
+
+            $invoice = Invoice::create([
+                'order_id' => $order->id,
+                'invoice_number' => $invoiceNumber,
+                'barcode' => $barcode,
+                'is_processed' => false,
+            ]);
+
+            Log::info('Yeni qaimə yaradıldı: ' . $invoice->invoice_number);
+
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Qaimə uğurla yaradıldı.',
+                'data' => $invoice->load('order', 'items'),
+            ], 201);
+        } catch (\Exception $e) {
+            Log::error('Qaimə yaradılarkən xəta: ' . $e->getMessage());
+
+            return response()->json([
+                'status' => false,
+                'message' => 'Qaimə yaradılarkən xəta baş verdi.',
+                'data' => null,
+            ], 500);
+        }
+    }
 
     public function show($id)
     {
