@@ -9,6 +9,7 @@ use App\Http\Requests\UpdateInvoiceRequest;
 use App\Models\Invoice;
 use App\Models\Order;
 use Illuminate\Support\Facades\Log;
+use Picqer\Barcode\BarcodeGeneratorPNG;
 
 class InvoiceController extends Controller
 {
@@ -74,6 +75,41 @@ class InvoiceController extends Controller
         }
     }
 
+    public function generateInvoice($id)
+    {
+        $invoice = Invoice::with('order')->findOrFail($id);
+
+        $generator = new \Picqer\Barcode\BarcodeGeneratorPNG();
+
+        $bar = $invoice->barcode ?? $invoice->order->tracking_number ?? null;
+
+        $bar = preg_replace('/[^0-9]/', '', $bar);
+
+        if (!$bar) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Barcode mövcud deyil.',
+                'data'   => null
+            ], 400);
+        }
+
+        $barcodeBase64 = base64_encode(
+            $generator->getBarcode(
+                $bar,
+                $generator::TYPE_CODE_128,
+                3,
+                50
+            )
+        );
+
+        return response()->json([
+            'status'        => 'success',
+            'invoice_id'    => $invoice->id,
+            'barcode'       => $bar,
+            'barcode_image' => "data:image/png;base64," . $barcodeBase64
+        ]);
+    }
+
     public function show($id)
     {
         $invoice = Invoice::with([
@@ -91,10 +127,34 @@ class InvoiceController extends Controller
             ], 404);
         }
 
+        // ✅ Barcode generate
+        $generator = new BarcodeGeneratorPNG();
+
+        // barcode yoxdursa tracking_number dəyərini götür
+        $bar = $invoice->barcode ?? $invoice->order->tracking_number ?? null;
+
+        // ✅ Barcodu yalnız rəqəmə çevir (lazım olarsa)
+        $bar = preg_replace('/[^0-9]/', '', $bar);
+
+        if (!$bar) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Barcode mövcud deyil.',
+                'data' => $invoice
+            ], 400);
+        }
+
+        $barcodeBase64 = base64_encode(
+            $generator->getBarcode($bar, $generator::TYPE_CODE_128, 3, 50)
+        );
+
         return response()->json([
             'status' => true,
             'message' => 'Qaimə məlumatları.',
-            'data' => $invoice
+            'data' => [
+                "invoice" => $invoice,
+                "barcode_image" => "data:image/png;base64," . $barcodeBase64
+            ]
         ]);
     }
 
