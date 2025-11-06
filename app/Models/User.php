@@ -178,6 +178,11 @@ class User extends Authenticatable implements MustVerifyEmail
         return $query->where('type', 'corporate');
     }
 
+    public function courierDetail()
+    {
+        return $this->hasOne(CourierDetail::class);
+    }
+
 }
 
 

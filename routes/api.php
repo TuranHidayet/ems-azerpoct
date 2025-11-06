@@ -23,6 +23,8 @@ use App\Http\Controllers\Api\{
     PaymentStatusController,
     LanguageController,
     PermissionLinkController,
+    CourierController,
+    VehicleController,
     FrontendLinkController
 };
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
@@ -109,6 +111,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Invoice management
     Route::prefix('invoices')->group(function () {
         Route::apiResource('/', InvoiceController::class)->parameters(['' => 'invoice']);
+        Route::get('{invoice}/barcode', [InvoiceController::class, 'generateInvoice']);
         Route::patch('{invoice}/mark-as-processed', [InvoiceController::class, 'markAsProcessed']);
     });
     Route::apiResource('invoice-items', InvoiceItemController::class);
@@ -146,4 +149,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/{financialInvoice}/extra-cost', [FinancialInvoiceController::class, 'addExtraCost']);
         Route::get('{id}/export', [FinancialInvoiceController::class, 'export']);
     });
+
+    // Vehicle
+    Route::post('/vehicles', [VehicleController::class, 'store']);
+    Route::get('/vehicles', [VehicleController::class, 'index']);
+
+    // Couriers
+    Route::post('/couriers', [CourierController::class, 'store']);
+    Route::put('/couriers/{id}', [CourierController::class, 'update']);
 });
