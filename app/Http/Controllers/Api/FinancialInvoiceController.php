@@ -166,8 +166,6 @@ class FinancialInvoiceController extends Controller
         ], 201);
     }
 
-
-
     public function addExtraCost(AddExtraCostRequest $request, FinancialInvoice $financialInvoice)
     {
         $vatPercent = getVatPercentage();
@@ -275,7 +273,6 @@ class FinancialInvoiceController extends Controller
             ], 400);
         }
 
-        // --- Bütün məlumatları hazırlayırıq ---
         $rows = [];
         $grouped = $invoice->items->groupBy('order_id');
 
@@ -362,4 +359,17 @@ class FinancialInvoiceController extends Controller
             return Excel::download(new \App\Exports\FinancialInvoiceExport($invoice, $rows), $invoice->invoice_number . '.xlsx');
         }
     }
+
+    public function destroy(FinancialInvoice $financialInvoice)
+    {
+        $financialInvoice->items()->delete();
+
+        $financialInvoice->delete();
+
+        return response()->json([
+            'message' => 'Hesab-faktura uğurla silindi.',
+            'status'  => 'success'
+        ]);
+    }
+
 }

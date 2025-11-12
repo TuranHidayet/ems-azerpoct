@@ -98,6 +98,26 @@ class RoleController extends Controller
         ]);
     }
 
+    public function removePermission(Request $request, $role)
+    {
+        $request->validate([
+            'permissions' => 'required|array',
+            'permissions.*' => 'integer|exists:permissions,id'
+        ]);
+
+        $role = Role::findOrFail($role);
+
+        $role->permissions()->detach($request->permissions);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'İcazələr roldan uğurla silindi',
+            'role_id' => $role->id,
+            'permissions_qalan' => $role->permissions()->pluck('permissions.id')
+        ]);
+    }
+
+
 
     public function destroy($id)
     {

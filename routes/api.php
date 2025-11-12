@@ -76,14 +76,16 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/', [OrderController::class, 'index']);
         Route::get('/group-by-company', [OrderController::class, 'ordersGroupedByCompany']);
         Route::post('/', [OrderController::class, 'store']);
+
+        Route::post('{id}/send', [OrderController::class, 'sendOrder']);
+        Route::post('{id}/assign-courier', [OrderController::class, 'assignCourier']);
+        Route::put('{id}/delivery', [OrderController::class, 'updateDelivery']);
+        Route::put('{order}/status', [OrderController::class, 'updateStatus']);
+        Route::post('{id}/restore', [OrderController::class, 'restore']);
+
         Route::get('{id}', [OrderController::class, 'show']);
         Route::put('{id}', [OrderController::class, 'update']);
         Route::delete('{id}', [OrderController::class, 'destroy']);
-        Route::post('{id}/assign-courier', [OrderController::class, 'assignCourier']);
-        Route::put('{order}/status', [OrderController::class, 'updateStatus']);
-        Route::post('{id}/send', [OrderController::class, 'sendOrder']);
-        Route::put('{id}/delivery', [OrderController::class, 'updateDelivery']);
-        Route::post('{id}/restore', [OrderController::class, 'restore']);
     });
 
     // User management
@@ -99,10 +101,14 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('{id}/restore', [UserController::class, 'restore']);
     });
 
+    Route::get('/corporate-users/search', [UserController::class, 'searchCorporate']);
+
     // Role & Permission management
     Route::prefix('roles')->group(function () {
-        Route::apiResource('/', RoleController::class)->parameters(['' => 'role']);
+        Route::apiResource('/', RoleController::class)->parameters(['roles' => 'role']);
         Route::post('{role}/assign-permission', [RoleController::class, 'assignPermissions']);
+        Route::post('{role}/remove-permissions', [RoleController::class, 'removePermission']);
+
     });
     Route::apiResource('permissions', PermissionController::class);
     Route::apiResource('permission-links', PermissionLinkController::class);
@@ -145,16 +151,15 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/', [FinancialInvoiceController::class, 'index']);
         Route::post('/', [FinancialInvoiceController::class, 'store']);
         Route::get('/{financialInvoice}', [FinancialInvoiceController::class, 'show']);
-        Route::patch('/{financialInvoice}/status', [FinancialInvoiceController::class, 'updateStatus']);
+        Route::put('/{financialInvoice}/status', [FinancialInvoiceController::class, 'updateStatus']);
         Route::post('/{financialInvoice}/extra-cost', [FinancialInvoiceController::class, 'addExtraCost']);
+        Route::delete('{financialInvoice}', [FinancialInvoiceController::class, 'destroy']);
         Route::get('{id}/export', [FinancialInvoiceController::class, 'export']);
     });
 
     // Vehicle
-    Route::post('/vehicles', [VehicleController::class, 'store']);
-    Route::get('/vehicles', [VehicleController::class, 'index']);
+    Route::apiResource('vehicles', VehicleController::class);
 
     // Couriers
-    Route::post('/couriers', [CourierController::class, 'store']);
-    Route::put('/couriers/{id}', [CourierController::class, 'update']);
+    Route::apiResource('couriers', CourierController::class);
 });
