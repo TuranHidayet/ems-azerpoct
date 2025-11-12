@@ -23,36 +23,35 @@ class OrderFilterService
             'status.translations:id,order_status_id,title',
         ]);
 
+        if (isset($filters['is_deleted'])) {
+            $query->where('is_deleted', $filters['is_deleted']);
+        } else {
+            $query->where('is_deleted', 0);
+        }
 
         if (!empty($filters['status_id'])) {
             $query->where('status_id', $filters['status_id']);
         }
 
-
         if (!empty($filters['user_id'])) {
             $query->where('user_id', $filters['user_id']);
         }
-
 
         if (!empty($filters['courier_id'])) {
             $query->where('courier_id', $filters['courier_id']);
         }
 
-
         if (!empty($filters['delivery_type_id'])) {
             $query->where('delivery_type_id', $filters['delivery_type_id']);
         }
-
 
         if (!empty($filters['package_type_id'])) {
             $query->where('package_type_id', $filters['package_type_id']);
         }
 
-
         if (!empty($filters['payment_method_id'])) {
             $query->where('payment_method_id', $filters['payment_method_id']);
         }
-
 
         if (!empty($filters['price_min'])) {
             $query->where('price', '>=', $filters['price_min']);
@@ -61,7 +60,6 @@ class OrderFilterService
         if (!empty($filters['price_max'])) {
             $query->where('price', '<=', $filters['price_max']);
         }
-
 
         if (!empty($filters['delivery_date_from'])) {
             $query->whereDate('delivery_date', '>=', $filters['delivery_date_from']);
@@ -91,12 +89,9 @@ class OrderFilterService
             $query->where(function ($q) use ($filters) {
                 $q->where('company_name', 'like', '%' . $filters['keyword'] . '%')
                     ->orWhere('sender_name', 'like', '%' . $filters['keyword'] . '%')
-                    ->orWhere('receiver_name', 'like', '%' . $filters['keyword'] . '%');
+                    ->orWhere('receiver_name', 'like', '%' . $filters['receiver_name'] . '%');
             });
         }
-
-
-
 
         if (!empty($filters['promo_code'])) {
             $query->where('promo_code', $filters['promo_code']);
@@ -108,11 +103,9 @@ class OrderFilterService
             });
         }
 
-
         $sortField = $filters['sort_field'] ?? 'created_at';
         $sortDirection = $filters['sort_direction'] ?? 'desc';
         $query->orderBy($sortField, $sortDirection);
-
 
         $perPage = $filters['per_page'] ?? 20;
         return $query->paginate($perPage);

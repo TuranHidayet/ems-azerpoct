@@ -337,7 +337,7 @@ class OrderController extends Controller
         $order = Order::findOrFail($id);
 
         $validated = $request->validate([
-            'invoice_number'   => 'required|string|max:255',
+            'invoice_number'   => 'nullable|string|max:255',
             'invoice_image'    => 'nullable|string',
             'sms_notification' => 'nullable|boolean',
             'courier_id'       => 'nullable|exists:users,id',

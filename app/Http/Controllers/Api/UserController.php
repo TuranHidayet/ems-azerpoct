@@ -69,6 +69,21 @@ class UserController extends Controller
         ]);
     }
 
+    public function searchCorporate(Request $request)
+    {
+        $term = $request->query('term');
+
+        if (!$term || strlen($term) < 2) {
+            return response()->json([]);
+        }
+
+        return User::where('type', 'corporate')
+            ->where('name', 'LIKE', "%{$term}%")
+            ->select('id', 'name', 'email', 'phone', 'address', 'building', 'floor', 'apartment')
+            ->limit(10)
+            ->get();
+    }
+
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -195,7 +210,9 @@ class UserController extends Controller
 
     public function adminUsers()
     {
-        $admins = User::admins()->get();
+        $admins = User::admins()
+            ->where('is_deleted', 0)
+            ->get();
 
         return response()->json([
             'message' => 'Adminlər uğurla göstərildi',
@@ -206,7 +223,9 @@ class UserController extends Controller
 
     public function dispatchers()
     {
-        $dispatchers = User::dispatchers()->get();
+        $dispatchers = User::dispatchers()
+            ->where('is_deleted', 0)
+            ->get();
 
         return response()->json([
             'message' => 'Dispetcherlər uğurla göstərildi',
@@ -217,7 +236,9 @@ class UserController extends Controller
 
     public function getCouriers()
     {
-        $couriers = User::couriers()->get();
+        $couriers = User::couriers()
+            ->where('is_deleted', 0)
+            ->get();
 
         return response()->json([
             'status' => true,
@@ -227,7 +248,9 @@ class UserController extends Controller
 
     public function getCorporates()
     {
-        $corporates = User::corporates()->get();
+        $corporates = User::corporates()
+            ->where('is_deleted', 0)
+            ->get();
 
         return response()->json([
             'status' => true,
@@ -237,7 +260,9 @@ class UserController extends Controller
 
     public function getIndividuals()
     {
-        $individuals = User::individuals()->get();
+        $individuals = User::individuals()
+            ->where('is_deleted', 0)
+            ->get();
 
         return response()->json([
             'status' => true,

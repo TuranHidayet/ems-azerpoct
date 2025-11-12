@@ -28,9 +28,16 @@ class LanguageController extends Controller
             Storage::disk('public')->makeDirectory($uploadPath);
 
             $fileName = uniqid() . '.png';
-            Storage::disk('public')->put($uploadPath . $fileName, base64_decode($data['image']));
 
-            $data['image'] = env('APP_URL') . '/storage/' . $uploadPath . $fileName;
+            // Base64 prefiksi varsa çıxar
+            $base64Image = $data['image'];
+            if (strpos($base64Image, 'base64,') !== false) {
+                $base64Image = explode('base64,', $base64Image)[1];
+            }
+
+            Storage::disk('public')->put($uploadPath . $fileName, base64_decode($base64Image));
+
+            $data['image'] = url('storage/' . $uploadPath . $fileName);
         }
 
         $language = Language::create($data);
@@ -41,7 +48,6 @@ class LanguageController extends Controller
             'data' => $language
         ], 201);
     }
-
 
     public function update(Request $request, $id)
     {
@@ -55,8 +61,10 @@ class LanguageController extends Controller
 
         if (!empty($data['image'])) {
 
+            // Əgər köhnə şəkil varsa sil
             if ($language->image) {
-                $oldPath = str_replace(env('APP_URL') . '/storage/', '', $language->image);
+                $parsedPath = parse_url($language->image, PHP_URL_PATH);
+                $oldPath = ltrim(str_replace('/storage/', '', $parsedPath), '/');
                 if (Storage::disk('public')->exists($oldPath)) {
                     Storage::disk('public')->delete($oldPath);
                 }
@@ -64,11 +72,15 @@ class LanguageController extends Controller
 
             $uploadPath = 'languages/';
             Storage::disk('public')->makeDirectory($uploadPath);
-
             $fileName = uniqid() . '.png';
-            Storage::disk('public')->put($uploadPath . $fileName, base64_decode($data['image']));
 
-            $data['image'] = env('APP_URL') . '/storage/' . $uploadPath . $fileName;
+            $base64Image = $data['image'];
+            if (strpos($base64Image, 'base64,') !== false) {
+                $base64Image = explode('base64,', $base64Image)[1];
+            }
+
+            Storage::disk('public')->put($uploadPath . $fileName, base64_decode($base64Image));
+            $data['image'] = url('storage/' . $uploadPath . $fileName);
         }
 
         $language->update($data);
@@ -84,8 +96,12 @@ class LanguageController extends Controller
     {
         $language = Language::findOrFail($id);
 
-        if ($language->image && Storage::disk('public')->exists($language->image)) {
-            Storage::disk('public')->delete($language->image);
+        if ($language->image) {
+            $parsedPath = parse_url($language->image, PHP_URL_PATH);
+            $oldPath = ltrim(str_replace('/storage/', '', $parsedPath), '/');
+            if (Storage::disk('public')->exists($oldPath)) {
+                Storage::disk('public')->delete($oldPath);
+            }
         }
 
         $language->delete();

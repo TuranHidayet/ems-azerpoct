@@ -36,6 +36,14 @@ class Handler extends ExceptionHandler
         });
     }
 
+    protected function unauthenticated($request, \Illuminate\Auth\AuthenticationException $exception)
+    {
+        return response()->json([
+            'status' => false,
+            'message' => 'Giriş tələb olunur.'
+        ], 401);
+    }
+
     public function render($request, Throwable $exception)
     {
         if ($exception instanceof ValidationException) {
@@ -49,5 +57,17 @@ class Handler extends ExceptionHandler
         }
 
         return parent::render($request, $exception);
+    }
+
+    protected function redirectTo($request)
+    {
+        if ($request->expectsJson()) {
+            return null;
+        }
+
+        return response()->json([
+            'status' => false,
+            'message' => 'Giriş tələb olunur.'
+        ], 401);
     }
 }
