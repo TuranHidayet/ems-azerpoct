@@ -32,7 +32,8 @@ class OrderController extends Controller
         $page = $request->get('page', 1);
         $filters = $request->all();
 
-        $cacheKey = "orders_perPage_{$perPage}_page_{$page}_filters_" . md5(json_encode($filters));
+        $userId = auth()->id();
+        $cacheKey = "orders_user_{$userId}_perPage_{$perPage}_page_{$page}_filters_" . md5(json_encode($filters));
 
         CacheService::trackKey('orders', $cacheKey);
 
@@ -44,7 +45,7 @@ class OrderController extends Controller
 
             $paginator->setCollection(
                 $paginator->getCollection()
-                    ->filter(fn ($order) => $order->is_deleted == 0)
+                    ->filter(fn($order) => $order->is_deleted == 0)
             );
 
             return $paginator->toArray();
