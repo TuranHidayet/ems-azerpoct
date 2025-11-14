@@ -23,6 +23,12 @@ class OrderFilterService
             'status.translations:id,order_status_id,title',
         ]);
 
+        $user = auth()->user();
+
+        if ($user && $user->role?->name === 'corporate') {
+            $query->where('created_by', $user->id);
+        }
+
         if (isset($filters['is_deleted'])) {
             $query->where('is_deleted', $filters['is_deleted']);
         } else {
@@ -35,6 +41,10 @@ class OrderFilterService
 
         if (!empty($filters['user_id'])) {
             $query->where('user_id', $filters['user_id']);
+        }
+
+        if (!empty($filters['created_by'])) {
+            $query->where('created_by', $filters['created_by']);
         }
 
         if (!empty($filters['courier_id'])) {
