@@ -73,6 +73,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Order management
     Route::prefix('orders')->group(function () {
+        Route::get('/deleted', [OrderController::class, 'deleted']);
         Route::get('/', [OrderController::class, 'index']);
         Route::get('/group-by-company', [OrderController::class, 'ordersGroupedByCompany']);
         Route::post('/', [OrderController::class, 'store']);
@@ -83,6 +84,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('{order}/status', [OrderController::class, 'updateStatus']);
         Route::post('{id}/restore', [OrderController::class, 'restore']);
 
+
         Route::get('{id}', [OrderController::class, 'show']);
         Route::put('{id}', [OrderController::class, 'update']);
         Route::delete('{id}', [OrderController::class, 'destroy']);
@@ -90,6 +92,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // User management
     Route::prefix('users')->group(function () {
+        Route::get('/deleted', [UserController::class, 'deleted']);
         Route::get('/admins', [UserController::class, 'adminUsers']);
         Route::get('/dispatchers', [UserController::class, 'dispatchers']);
         Route::get('/couriers', [UserController::class, 'getCouriers']);

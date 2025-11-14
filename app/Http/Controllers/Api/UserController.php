@@ -286,6 +286,20 @@ class UserController extends Controller
         ]);
     }
 
+    public function deleted()
+    {
+        $users = User::with('orders')
+            ->where('is_deleted', 1)
+            ->latest()
+            ->get();
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Silinmiş istifadəçilər',
+            'data' => $users
+        ]);
+    }
+
     public function restore($id)
     {
         $user = User::withoutGlobalScope('not_deleted')->findOrFail($id);
