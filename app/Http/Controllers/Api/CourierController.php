@@ -7,46 +7,56 @@ use App\Http\Requests\StoreCourierRequest;
 use App\Http\Requests\UpdateCourierRequest;
 use App\Models\User;
 use App\Models\Role;
-use App\Models\CourierDetail;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 
 class CourierController extends Controller
 {
+    /**
+     * Bütün kuryerlərin siyahısı
+     */
     public function index()
     {
-        $couriers = User::with('courierDetail.vehicle')
+        $couriers = User::with(['courierDetail.vehicle'])
             ->whereHas('role', fn($q) => $q->where('name', 'courier'))
             ->where('is_deleted', 0)
             ->get();
 
         return response()->json([
             'status'  => true,
-            'message' => 'Bütün kuryerlər siyahısı.',
+            'message' => 'Bütün kuryerlər siyahısı',
             'data'    => $couriers,
         ]);
     }
 
+    /**
+     * Tək kuryerin məlumatları
+     */
     public function show($id)
     {
-        $user = User::with('courierDetail.vehicle')
+        $courier = User::with(['courierDetail.vehicle'])
             ->whereHas('role', fn($q) => $q->where('name', 'courier'))
+            ->where('is_deleted', 0)
             ->find($id);
 
-        if (!$user) {
+        if (!$courier) {
             return response()->json([
                 'status'  => false,
-                'message' => 'Kuryer tapılmadı.',
-                'data'    => null,
+                'message' => 'Kuryer tapılmadı',
             ], 404);
         }
 
         return response()->json([
             'status'  => true,
-            'message' => 'Kuryer məlumatları.',
-            'data'    => $user,
+            'message' => 'Kuryer məlumatları',
+            'data'    => $courier,
         ]);
     }
 
+    /**
+     * Yeni kuryer yarat
+     */
     public function store(StoreCourierRequest $request)
     {
         DB::beginTransaction();
@@ -58,13 +68,23 @@ class CourierController extends Controller
                 'name'     => $request->name,
                 'email'    => $request->email,
                 'phone'    => $request->phone,
-                'password' => bcrypt($request->password),
+                'password' => Hash::make($request->password),
                 'role_id'  => $roleId,
             ]);
+
+            $imagePath = null;
+            if ($request->filled('image')) {
+                $imageData = preg_replace('/^data:image\/\w+;base64,/', '', $request->image);
+                $imageData = str_replace(' ', '+', $imageData);
+                $imageName = 'courier_' . time() . '_' . uniqid() . '.png';
+                Storage::disk('public')->put('couriers/' . $imageName, base64_decode($imageData));
+                $imagePath = 'couriers/' . $imageName;
+            }
 
             $user->courierDetail()->create([
                 'vehicle_id'   => $request->vehicle_id,
                 'plate_number' => $request->plate_number,
+                'image'        => $imagePath,
             ]);
 
             DB::commit();
@@ -82,34 +102,57 @@ class CourierController extends Controller
                 'status'  => 'error',
                 'message' => 'Kuryer yaradılarkən xəta baş verdi ❌',
                 'error'   => $e->getMessage(),
-
             ], 500);
         }
     }
 
-
+    /**
+     * Kuryer məlumatlarını yenilə
+     */
     public function update(UpdateCourierRequest $request, $id)
     {
-        $user = User::findOrFail($id);
+        $user = User::with('courierDetail')->findOrFail($id);
 
         DB::beginTransaction();
 
         try {
-            $user->update([
+            $userData = [
                 'name'  => $request->name ?? $user->name,
                 'email' => $request->email ?? $user->email,
                 'phone' => $request->phone ?? $user->phone,
-            ]);
+            ];
+
+            if ($request->filled('password')) {
+                $userData['password'] = Hash::make($request->password);
+            }
+
+            $user->update($userData);
+
+            $imagePath = $user->courierDetail?->getAttributes()['image'] ?? null;
+
+            if ($request->filled('image')) {
+                if ($imagePath && Storage::disk('public')->exists($imagePath)) {
+                    Storage::disk('public')->delete($imagePath);
+                }
+
+                $imageData = preg_replace('/^data:image\/\w+;base64,/', '', $request->image);
+                $imageData = str_replace(' ', '+', $imageData);
+                $imageName = 'courier_' . time() . '_' . uniqid() . '.png';
+                Storage::disk('public')->put('couriers/' . $imageName, base64_decode($imageData));
+                $imagePath = 'couriers/' . $imageName;
+            }
 
             if ($user->courierDetail) {
                 $user->courierDetail->update([
                     'vehicle_id'   => $request->vehicle_id ?? $user->courierDetail->vehicle_id,
                     'plate_number' => $request->plate_number ?? $user->courierDetail->plate_number,
+                    'image'        => $imagePath,
                 ]);
             } else {
                 $user->courierDetail()->create([
-                    'vehicle_id'   => $request->vehicle_id ?? null,
-                    'plate_number' => $request->plate_number ?? null,
+                    'vehicle_id'   => $request->vehicle_id,
+                    'plate_number' => $request->plate_number,
+                    'image'        => $imagePath,
                 ]);
             }
 
@@ -118,7 +161,7 @@ class CourierController extends Controller
             return response()->json([
                 'status'  => 'success',
                 'message' => 'Kuryer məlumatları uğurla yeniləndi ✅',
-                'data'    => $user->load('courierDetail'),
+                'data'    => $user->load('courierDetail.vehicle'),
             ]);
 
         } catch (\Exception $e) {
@@ -132,27 +175,25 @@ class CourierController extends Controller
         }
     }
 
-
+    /**
+     * Kuryeri soft delete et
+     */
     public function destroy($id)
     {
         $user = User::with('courierDetail')->find($id);
 
         if (!$user) {
             return response()->json([
-                'status' => false,
-                'message' => 'Kuryer tapılmadı.'
+                'status'  => false,
+                'message' => 'Kuryer tapılmadı',
             ], 404);
         }
 
         DB::beginTransaction();
 
         try {
-            // Soft delete (user)
             $user->update(['is_deleted' => 1]);
 
-
-
-            // Soft delete (courier details)
             if ($user->courierDetail) {
                 $user->courierDetail->update(['is_deleted' => 1]);
             }
@@ -161,7 +202,7 @@ class CourierController extends Controller
 
             return response()->json([
                 'status'  => true,
-                'message' => 'Kuryer uğurla deaktiv edildi (is_deleted = 1)'
+                'message' => 'Kuryer uğurla deaktiv edildi ✅',
             ]);
 
         } catch (\Exception $e) {
@@ -169,8 +210,8 @@ class CourierController extends Controller
 
             return response()->json([
                 'status'  => false,
-                'message' => 'Kuryer deaktiv edilərkən xəta baş verdi',
-                'error'   => $e->getMessage()
+                'message' => 'Kuryer deaktiv edilərkən xəta baş verdi ❌',
+                'error'   => $e->getMessage(),
             ], 500);
         }
     }
