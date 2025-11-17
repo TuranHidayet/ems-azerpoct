@@ -77,12 +77,23 @@ class UserController extends Controller
             return response()->json([]);
         }
 
-        return User::where('type', 'corporate')
-            ->where('name', 'LIKE', "%{$term}%")
+        $user = auth()->user(); // daxil olan user
+
+        $query = User::where('type', 'corporate')
             ->select('id', 'name', 'email', 'phone', 'address', 'building', 'floor', 'apartment')
-            ->limit(10)
-            ->get();
+            ->limit(10);
+
+        // Əgər daxil olan corporate user-dirsə — yalnız öz şirkətini görsün
+        if ($user && $user->type === 'corporate') {
+            $query->where('id', $user->id);
+        } else {
+            // Admin və ya digər rollar üçün axtarış açıqdır
+            $query->where('name', 'LIKE', "%{$term}%");
+        }
+
+        return $query->get();
     }
+
 
     public function store(Request $request)
     {

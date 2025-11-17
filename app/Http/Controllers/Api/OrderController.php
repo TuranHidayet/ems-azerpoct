@@ -441,10 +441,8 @@ class OrderController extends Controller
             ], 404);
         }
 
-        // ✅ soft delete (is_deleted = 1)
         $order->update(['is_deleted' => 1]);
 
-        // ✅ bütün orders cache-lərini silirik
         CacheService::clearByPrefix('orders');
 
         Log::info("Sifariş silindi (is_deleted = 1): #{$id}");

@@ -13,6 +13,7 @@ class CourierDetail extends Model
         'user_id',
         'vehicle_id',
         'plate_number',
+        'image',
     ];
 
     public function user()
@@ -23,5 +24,10 @@ class CourierDetail extends Model
     public function vehicle()
     {
         return $this->belongsTo(Vehicle::class);
+    }
+
+    public function getImageAttribute($value)
+    {
+        return $value ? asset('storage/' . $value) : null;
     }
 }

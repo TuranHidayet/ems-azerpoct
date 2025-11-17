@@ -19,7 +19,8 @@ class StoreCourierRequest extends FormRequest
             'phone'        => 'required|string|max:20|unique:users,phone',
             'password'     => 'required|string|min:6',
             'vehicle_id'   => 'required|integer|exists:vehicles,id',
-            'plate_number' => 'nullable|string|max:20',
+            'plate_number' => 'nullable|string|max:250',
+            'image' => 'nullable|string',
         ];
     }
 
