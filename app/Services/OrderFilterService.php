@@ -29,6 +29,10 @@ class OrderFilterService
             $query->where('created_by', $user->id);
         }
 
+        if ($user && $user->role?->name === 'courier') {
+            $query->where('courier_id', $user->id);
+        }
+
         if (isset($filters['is_deleted'])) {
             $query->where('is_deleted', $filters['is_deleted']);
         } else {

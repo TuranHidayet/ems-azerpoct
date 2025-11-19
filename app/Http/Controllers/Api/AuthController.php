@@ -34,6 +34,7 @@ class AuthController extends Controller
             'building' => $data['building'] ?? null,
             'floor' => $data['floor'] ?? null,
             'apartment' => $data['apartment'] ?? null,
+            'voen' => $data['voen'] ?? null,
         ]);
 
         Profile::create([
@@ -61,7 +62,6 @@ class AuthController extends Controller
         ], 201);
     }
 
-
     public function registerWithPhone(Request $request)
     {
         $request->validate([
@@ -80,6 +80,7 @@ class AuthController extends Controller
             'name' => $request->name,
             'password' => $randomPassword,
             'email' => null,
+            'voen' => $request->voen ?? null,
         ]);
 
         if ($request->role_id) {
@@ -159,8 +160,6 @@ class AuthController extends Controller
             ]
         ]);
     }
-
-
 
     // Logout
     public function logout()

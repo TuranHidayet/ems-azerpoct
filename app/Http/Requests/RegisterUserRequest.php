@@ -30,6 +30,7 @@ class RegisterUserRequest extends FormRequest
             'building' => 'nullable|string|max:50',
             'floor' => 'nullable|string|max:50',
             'apartment' => 'nullable|string|max:50',
+            'voen' => 'nullable|string|max:50',
             'password' => [
                 'required',
                 Password::min(8)
@@ -55,7 +56,7 @@ class RegisterUserRequest extends FormRequest
 
             'phone.string' => 'Telefon nömrəsi düzgün formatda olmalıdır',
             'phone.max' => 'Telefon nömrəsi maksimum 20 simvol ola bilər',
-            
+
             'address.string' => 'Ünvan düzgün formatda olmalıdır',
             'address.max' => 'Ünvan maksimum 255 simvol ola bilər',
 

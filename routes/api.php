@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\{
     PermissionLinkController,
     CourierController,
     VehicleController,
+    RatingController,
     FrontendLinkController
 };
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
@@ -165,4 +166,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Couriers
     Route::apiResource('couriers', CourierController::class);
+
+    // Rating
+    Route::post('/rating', [RatingController::class, 'store']);
+    Route::get('/user/{id}/rating', [RatingController::class, 'userRating']);
 });
