@@ -372,7 +372,7 @@ class OrderController extends Controller
         return response()->json([
             'status' => true,
             'message' => 'Sifariş yola salındı, kuryer təyin edildi.',
-            'data' => $order->fresh()->load(['courier:id,name', 'status.translations']),
+            'data' => $order->fresh()->load(['courier:id,name', 'status.translations', 'courier.courierDetail:id,user_id,plate_number',]),
         ]);
     }
 
