@@ -22,22 +22,34 @@ class PaymentController extends Controller
      */
     public function create(Request $request)
     {
+        $request->validate([
+            'order_id' => 'required|exists:orders,id',
+            'payment_method_id' => 'required|exists:payment_methods,id',
+        ]);
+
         $order = Order::findOrFail($request->order_id);
 
+        // Payment yarat
         $payment = Payment::create([
             'order_id' => $order->id,
-            'amount'   => $order->price, // orders cədvəlinizdəki qiymət
+            'amount' => $order->price,
             'currency' => 'AZN',
-            'status'   => 'pending',
+            'payment_method_id' => $request->payment_method_id,
+            'payment_status_id' => 1, // Pending
         ]);
 
-        $data = $this->kapital->createPayment($payment);
+        // Banka sorğu göndər
+        $orderData = $this->kapital->createPayment($payment);
 
+        // Bank ID əlavə et
         $payment->update([
-            'transaction_id' => $data['id'] ?? null,
+            'merchant_order_id' => $orderData['id'] ?? null,
+            'transaction_id' => $orderData['id'] ?? null,
+            'meta' => $orderData
         ]);
 
-        return redirect()->away($this->kapital->getRedirectUrl($data));
+        // Bank redirect
+        return redirect()->away($this->kapital->getRedirectUrl($orderData));
     }
 
     /**
@@ -51,21 +63,17 @@ class PaymentController extends Controller
             return response('Invalid callback', 400);
         }
 
-        $payment = Payment::where('transaction_id', $data['ID'] ?? null)->first();
-
-        if (! $payment) {
-            return response('Payment not found', 404);
-        }
+        $payment = Payment::where('transaction_id', $data['ID'] ?? null)->firstOrFail();
 
         if (($data['STATUS'] ?? '') === 'FullyPaid') {
             $payment->update([
-                'status' => 'paid',
+                'payment_status_id' => 2, // Paid
                 'paid_at' => now(),
                 'meta' => $data
             ]);
         } else {
             $payment->update([
-                'status' => 'failed',
+                'payment_status_id' => 3, // Failed
                 'meta' => $data
             ]);
         }
@@ -81,19 +89,18 @@ class PaymentController extends Controller
         $id = $request->query('ID');
         $status = $request->query('STATUS');
 
-        $payment = Payment::where('transaction_id', $id)->first();
-
-        if (!$payment) {
-            return "Payment not found";
-        }
+        $payment = Payment::where('transaction_id', $id)->firstOrFail();
 
         if ($status === 'FullyPaid') {
-            $payment->update(['status' => 'paid', 'paid_at' => now()]);
+            $payment->update([
+                'payment_status_id' => 2,
+                'paid_at' => now(),
+            ]);
             return "Payment successful!";
         }
 
         if ($status === 'Declined') {
-            $payment->update(['status' => 'failed']);
+            $payment->update(['payment_status_id' => 3]);
             return "Payment declined!";
         }
 

@@ -26,6 +26,9 @@ use App\Http\Controllers\Api\{
     CourierController,
     VehicleController,
     RatingController,
+    TariffController,
+    ZoneController,
+    CourierPaymentController,
     FrontendLinkController
 };
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
@@ -40,18 +43,19 @@ Route::prefix('auth')->group(function () {
     Route::post('send-otp', [AuthController::class, 'sendOtp']);
     Route::post('verify-otp', [AuthController::class, 'verifyOtp']);
 
-    Route::post('/payment/create', [PaymentController::class, 'create']);
-    Route::post('/payment/callback', [PaymentController::class, 'callback']);
-    Route::get('/payment/success', [PaymentController::class, 'success']);
 
-    // Route::post('/payments/initiate', [PaymentController::class, 'initiate'])->name('payments.initiate');
-    // Route::post('/payments/callback', [PaymentController::class, 'callback'])->name('payments.callback');
+
 });
 
+
+Route::post('/payments/callback', [PaymentController::class, 'callback']);
+Route::get('/payments/success', [PaymentController::class, 'success']);
 // Protected routes
 Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('logout', [AuthController::class, 'logout']);
+
+    Route::post('/auth/payments/initiate', [PaymentController::class, 'create']);
 
     // Email verification
     Route::prefix('email')->name('verification.')->group(function () {
@@ -170,4 +174,23 @@ Route::middleware('auth:sanctum')->group(function () {
     // Rating
     Route::post('/rating', [RatingController::class, 'store']);
     Route::get('/user/{id}/rating', [RatingController::class, 'userRating']);
+
+    // Tariffs
+    Route::apiResource('tariffs', TariffController::class);
+    Route::post('/calculate-price', [TariffController::class, 'calculatePrice']);
+
+
+    // Zona
+    Route::apiResource('zones', ZoneController::class);
+
+    // Reports
+    Route::prefix('reports')->group(function () {
+        Route::get('orders', [\App\Http\Controllers\Reports\OrderReportController::class, 'index']);
+
+        Route::get('revenue', [\App\Http\Controllers\Reports\RevenueReportController::class, 'index']);
+    });
+
+    //  Courier Payments
+    Route::apiResource('courier-payments', CourierPaymentController::class);
+
 });

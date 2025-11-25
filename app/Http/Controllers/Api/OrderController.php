@@ -10,6 +10,7 @@ use App\Http\Requests\UpdateDeliveryRequest;
 use App\Models\OrderStatus;
 use App\Models\OrderSource;
 use App\Models\User;
+use App\Models\Zone;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -148,74 +149,42 @@ class OrderController extends Controller
 
             if ($request->filled('user_code')) {
                 $user = User::where('user_code', $request->user_code)->firstOrFail();
+                $data = array_merge($data, [
+                    'sender_name' => $user->name,
+                    'sender_phone' => $user->phone,
+                    'sender_email' => $user->email,
+                    'sender_address' => $user->address,
+                    'sender_building' => $user->building,
+                    'sender_floor' => $user->floor,
+                    'sender_apartment' => $user->apartment,
+                    'company_name' => $user->type === 'corporate' ? $user->name : null,
+                    'user_id' => $user->id,
+                ]);
+            } elseif ($isCorporate || $hasEmail) {
+                $user = User::firstOrCreate(
+                    ['email' => $data['sender_email']],
+                    [
+                        'name' => $isCorporate ? $data['company_name'] : ($data['sender_name'] ?? 'İstifadəçi'),
+                        'phone' => $data['sender_phone'] ?? null,
+                        'password' => Hash::make($plainPassword = Str::random(10)),
+                        'type' => $isCorporate ? 'corporate' : 'individual',
+                        'address' => $data['sender_address'] ?? null,
+                        'building' => $data['sender_building'] ?? null,
+                        'floor' => $data['sender_floor'] ?? null,
+                        'apartment' => $data['sender_apartment'] ?? null,
+                    ]
+                );
 
-                $data['sender_name']      = $user->name;
-                $data['sender_phone']     = $user->phone;
-                $data['sender_email']     = $user->email;
-                $data['sender_address']   = $user->address;
-                $data['sender_building']  = $user->building;
-                $data['sender_floor']     = $user->floor;
-                $data['sender_apartment'] = $user->apartment;
-                $data['company_name']     = $user->type === 'corporate' ? $user->name : null;
-                $data['user_id']          = $user->id;
-            }
-
-            elseif ($isCorporate) {
-                $user = User::where('email', $data['sender_email'])->first();
-
-                if (!$user) {
-                    $plainPassword = Str::random(10);
-
-                    $user = User::create([
-                        'name'       => $data['company_name'],
-                        'email'      => $data['sender_email'],
-                        'phone'      => $data['sender_phone'] ?? null,
-                        'password'   => Hash::make($plainPassword),
-                        'type'       => 'corporate',
-                        'address'    => $data['sender_address'] ?? null,
-                        'building'   => $data['sender_building'] ?? null,
-                        'floor'      => $data['sender_floor'] ?? null,
-                        'apartment'  => $data['sender_apartment'] ?? null,
-                    ]);
-
+                if ($user->wasRecentlyCreated) {
                     UserPasswordLog::create([
-                        'user_id'  => $user->id,
-                        'password' => $plainPassword,
-                    ]);
-                }
-
-                $data['user_id']      = $user->id;
-                $data['company_name'] = $user->name;
-            }
-
-            elseif ($hasEmail) {
-                $user = User::where('email', $data['sender_email'])->first();
-
-                if (!$user) {
-                    $plainPassword = Str::random(10);
-
-                    $user = User::create([
-                        'name'       => $data['sender_name'] ?? 'İstifadəçi',
-                        'email'      => $data['sender_email'],
-                        'phone'      => $data['sender_phone'] ?? null,
-                        'password'   => Hash::make($plainPassword),
-                        'type'       => 'individual',
-                        'address'    => $data['sender_address'] ?? null,
-                        'building'   => $data['sender_building'] ?? null,
-                        'floor'      => $data['sender_floor'] ?? null,
-                        'apartment'  => $data['sender_apartment'] ?? null,
-                    ]);
-
-                    UserPasswordLog::create([
-                        'user_id'  => $user->id,
+                        'user_id' => $user->id,
                         'password' => $plainPassword,
                     ]);
                 }
 
                 $data['user_id'] = $user->id;
-            }
-
-            else {
+                if ($isCorporate) $data['company_name'] = $user->name;
+            } else {
                 $user = null;
                 $data['user_id'] = null;
             }
@@ -226,18 +195,26 @@ class OrderController extends Controller
             $sourceName = match (true) {
                 request()->routeIs('admin.*') => 'dashboard',
                     $request->isFromExcel ?? false => 'excel',
-                    $request->isFromApi ?? false   => 'api',
+                    $request->isFromApi ?? false => 'api',
                 default => 'mobile_app',
             };
-
-            $data['source_id']  = OrderSource::where('name', $sourceName)->value('id');
+            $data['source_id'] = OrderSource::where('name', $sourceName)->value('id');
             $data['created_by'] = auth()->id();
+
+            $data['distance_km'] = $request->distance_km;
 
             $order = Order::create($data);
 
             if ($request->has('extra_services')) {
                 $order->extraServices()->sync($request->extra_services);
             }
+
+            $priceData = app(TariffController::class)->calculatePriceInternal($order);
+
+            $order->update([
+                'price' => $priceData['price'],
+                'zone_name' => $priceData['zone_name'] ?? null
+            ]);
 
             CacheService::clearByPrefix('orders');
 
@@ -247,9 +224,9 @@ class OrderController extends Controller
                 'status' => 'success',
                 'message' => 'Sifariş uğurla yaradıldı',
                 'data' => [
-                    'order'         => $order->load(['status', 'source', 'extraServices']),
-                    'user_code'     => $user->user_code ?? null,
-                    'user_email'    => $user->email ?? null,
+                    'order' => $order->load(['status', 'source', 'extraServices']),
+                    'user_code' => $user->user_code ?? null,
+                    'user_email' => $user->email ?? null,
                     'user_password' => $plainPassword,
                 ],
             ], 201);
@@ -319,8 +296,15 @@ class OrderController extends Controller
             ], 422);
         }
 
+        $oldStatus = $order->status?->key;
+
         $order->courier_id = $courier->id;
+        $order->status_id = OrderStatus::where('key', 'assigned')->value('id'); // 🚀 status dəyişir
         $order->save();
+
+        if ($oldStatus !== $order->status?->key) {
+            event(new OrderStatusChanged($order, $oldStatus, $order->status?->key));
+        }
 
         CacheService::clearByPrefix('orders');
 

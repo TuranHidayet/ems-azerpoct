@@ -62,6 +62,7 @@ class Order extends Model
         'invoice_image',
         'sms_notification',
         'is_deleted',
+        'distance_km',
     ];
 
 

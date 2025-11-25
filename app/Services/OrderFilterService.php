@@ -21,6 +21,7 @@ class OrderFilterService
             'packageType.translations:id,package_type_id,name',
             'paymentMethod.translations:id,payment_method_id,name',
             'status.translations:id,order_status_id,title',
+            'invoice:id,order_id,invoice_number',
         ]);
 
         $user = auth()->user();
@@ -103,7 +104,7 @@ class OrderFilterService
             $query->where(function ($q) use ($filters) {
                 $q->where('company_name', 'like', '%' . $filters['keyword'] . '%')
                     ->orWhere('sender_name', 'like', '%' . $filters['keyword'] . '%')
-                    ->orWhere('receiver_name', 'like', '%' . $filters['receiver_name'] . '%');
+                    ->orWhere('receiver_name', 'like', '%' . $filters['keyword'] . '%');
             });
         }
 
