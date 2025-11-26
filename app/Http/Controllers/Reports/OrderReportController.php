@@ -20,4 +20,16 @@ class OrderReportController extends Controller
             'data' => $data
         ], 200);
     }
+
+    public function paymentMethodReport(OrderReportService $reportService)
+    {
+        $data = $reportService->paymentMethodStatistics();
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Ödəniş metodları üzrə statistik',
+            'data' => $data
+        ]);
+    }
+
 }

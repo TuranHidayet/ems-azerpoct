@@ -29,8 +29,12 @@ use App\Http\Controllers\Api\{
     TariffController,
     ZoneController,
     CourierPaymentController,
+    CompanyInvoiceScanController,
     FrontendLinkController
 };
+use App\Http\Controllers\Reports\OrderReportController;
+use App\Http\Controllers\Reports\InvoiceReportController;
+
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
 
@@ -185,7 +189,11 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Reports
     Route::prefix('reports')->group(function () {
-        Route::get('orders', [\App\Http\Controllers\Reports\OrderReportController::class, 'index']);
+        Route::get('orders', [OrderReportController::class, 'index']);
+
+        Route::get('payment-method', [OrderReportController::class, 'paymentMethodReport']);
+        Route::get('invoice-payment', [InvoiceReportController::class, 'invoicePaymentStatus']);
+
 
         Route::get('revenue', [\App\Http\Controllers\Reports\RevenueReportController::class, 'index']);
     });
@@ -193,4 +201,6 @@ Route::middleware('auth:sanctum')->group(function () {
     //  Courier Payments
     Route::apiResource('courier-payments', CourierPaymentController::class);
 
+    //   invoices scan
+    Route::post('/company-invoice/scan', [CompanyInvoiceScanController::class, 'scan']);
 });

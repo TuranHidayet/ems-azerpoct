@@ -52,4 +52,27 @@ class OrderReportService
             'active' => $active
         ];
     }
+
+    public function paymentMethodStatistics()
+    {
+        $totalOrders = Order::where('is_deleted', 0)->count();
+
+        $methods = Order::with('paymentMethod')->get()
+            ->groupBy(fn($order) => $order->paymentMethod->name ?? 'Unknown');
+
+        $data = [];
+        foreach ($methods as $name => $orders) {
+            $count = count($orders);
+            $data[$name] = [
+                'count' => $count,
+                'percentage' => $totalOrders > 0 ? round(($count / $totalOrders) * 100, 2) : 0
+            ];
+        }
+
+        return [
+            'total_orders' => $totalOrders,
+            'methods' => $data
+        ];
+    }
+
 }

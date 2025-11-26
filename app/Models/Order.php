@@ -121,6 +121,11 @@ class Order extends Model
         return $this->hasOne(Invoice::class, 'order_id');
     }
 
+    public function paymentStatus()
+    {
+        return $this->belongsTo(PaymentStatus::class, 'payment_status_id');
+    }
+
 
     protected static function booted()
     {

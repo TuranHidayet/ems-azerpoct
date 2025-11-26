@@ -29,19 +29,16 @@ class PaymentController extends Controller
 
         $order = Order::findOrFail($request->order_id);
 
-        // Payment yarat
         $payment = Payment::create([
             'order_id' => $order->id,
             'amount' => $order->price,
             'currency' => 'AZN',
             'payment_method_id' => $request->payment_method_id,
-            'payment_status_id' => 1, // Pending
+            'payment_status_id' => 1,
         ]);
 
-        // Banka sorğu göndər
         $orderData = $this->kapital->createPayment($payment);
 
-        // Bank ID əlavə et
         $payment->update([
             'merchant_order_id' => $orderData['id'] ?? null,
             'transaction_id' => $orderData['id'] ?? null,

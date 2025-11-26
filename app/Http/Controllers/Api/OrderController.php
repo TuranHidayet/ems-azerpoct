@@ -328,6 +328,19 @@ class OrderController extends Controller
             'courier_id'       => 'nullable|exists:users,id',
         ]);
 
+        if (!empty($validated['invoice_number'])) {
+            $exists = Order::where('invoice_number', $validated['invoice_number'])
+                ->where('id', '!=', $order->id)
+                ->exists();
+
+            if ($exists) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Bu invoice nömrəsi artıq mövcuddur.',
+                ], 422);
+            }
+        }
+
         if (!empty($validated['invoice_image'])) {
             $image = base64_decode($validated['invoice_image']);
             $fileName = 'invoice_' . time() . '.png';
