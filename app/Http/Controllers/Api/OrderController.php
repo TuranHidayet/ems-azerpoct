@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\CompanyInvoice;
 use App\Models\Order;
 use App\Http\Requests\StoreOrderRequest;
 use App\Http\Requests\UpdateOrderRequest;
@@ -23,6 +24,7 @@ use Illuminate\Support\Facades\Hash;
 use App\Services\OrderFilterService;
 use App\Services\CacheService;
 use Carbon\Carbon;
+use App\Models\InvoiceNumber;
 
 class OrderController extends Controller
 {
@@ -329,15 +331,51 @@ class OrderController extends Controller
         ]);
 
         if (!empty($validated['invoice_number'])) {
-            $exists = Order::where('invoice_number', $validated['invoice_number'])
-                ->where('id', '!=', $order->id)
-                ->exists();
+            $barcode = $validated['invoice_number'];
 
-            if ($exists) {
-                return response()->json([
-                    'status' => false,
-                    'message' => 'Bu invoice nömrəsi artıq mövcuddur.',
-                ], 422);
+            CompanyInvoice::where('used_order_id', $order->id)
+                ->update(['status' => false, 'used_order_id' => null, 'used_at' => null]);
+
+            InvoiceNumber::where('used_order_id', $order->id)
+                ->update(['status' => false, 'used_order_id' => null, 'used_at' => null]);
+
+            $companyInvoice = CompanyInvoice::where('barcode', $barcode)->first();
+            if ($companyInvoice) {
+                if ($companyInvoice->used_order_id && $companyInvoice->used_order_id != $order->id) {
+                    return response()->json([
+                        'status'  => false,
+                        'message' => 'Bu barcode artıq başqa orderdə istifadə olunub (CompanyInvoice).',
+                    ], 422);
+                }
+
+                $companyInvoice->update([
+                    'status'        => true,
+                    'used_order_id' => $order->id,
+                    'used_at'       => Carbon::now(),
+                ]);
+
+            } else {
+                $invoiceNumber = InvoiceNumber::where('number', $barcode)->first();
+
+                if (!$invoiceNumber) {
+                    return response()->json([
+                        'status'  => false,
+                        'message' => 'Bu invoice nömrəsi sistemdə yoxdur.',
+                    ], 422);
+                }
+
+                if ($invoiceNumber->used_order_id && $invoiceNumber->used_order_id != $order->id) {
+                    return response()->json([
+                        'status'  => false,
+                        'message' => 'Bu invoice artıq başqa orderdə istifadə olunub (InvoiceNumber).',
+                    ], 422);
+                }
+
+                $invoiceNumber->update([
+                    'status'        => true,
+                    'used_order_id' => $order->id,
+                    'used_at'       => Carbon::now(),
+                ]);
             }
         }
 
@@ -345,7 +383,6 @@ class OrderController extends Controller
             $image = base64_decode($validated['invoice_image']);
             $fileName = 'invoice_' . time() . '.png';
             Storage::disk('public')->put("invoices/{$fileName}", $image);
-
             $validated['invoice_image'] = asset("storage/invoices/{$fileName}");
         }
 
@@ -367,9 +404,13 @@ class OrderController extends Controller
         CacheService::clearByPrefix('orders');
 
         return response()->json([
-            'status' => true,
-            'message' => 'Sifariş yola salındı, kuryer təyin edildi.',
-            'data' => $order->fresh()->load(['courier:id,name', 'status.translations', 'courier.courierDetail:id,user_id,plate_number',]),
+            'status'  => true,
+            'message' => 'Sifariş yola salındı, kuryer təyin edildi və invoice qeyd olundu.',
+            'data'    => $order->fresh()->load([
+                'courier:id,name',
+                'status.translations',
+                'courier.courierDetail:id,user_id,plate_number',
+            ]),
         ]);
     }
 

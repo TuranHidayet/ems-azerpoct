@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\{
     ZoneController,
     CourierPaymentController,
     CompanyInvoiceScanController,
+    InvoiceNumberController,
     FrontendLinkController
 };
 use App\Http\Controllers\Reports\OrderReportController;
@@ -203,4 +204,5 @@ Route::middleware('auth:sanctum')->group(function () {
 
     //   invoices scan
     Route::post('/company-invoice/scan', [CompanyInvoiceScanController::class, 'scan']);
+    Route::post('/invoice-numbers/store', [InvoiceNumberController::class, 'store']);
 });
