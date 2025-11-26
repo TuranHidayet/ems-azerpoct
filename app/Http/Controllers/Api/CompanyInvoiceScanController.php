@@ -62,4 +62,19 @@ class CompanyInvoiceScanController extends Controller
             'failed'  => $failed
         ]);
     }
+
+    public function report($userId)
+    {
+        $invoices = CompanyInvoice::where('user_id', $userId)->get();
+
+        return response()->json([
+            'status'       => true,
+            'message'      => 'Company qaimə hesabatı alındı.',
+            'total'        => $invoices->count(),
+            'used'         => $invoices->where('status', true)->count(),
+            'unused'       => $invoices->where('status', false)->count(),
+            'used_list'    => $invoices->where('status', true)->pluck('barcode')->toArray(),
+            'unused_list'  => $invoices->where('status', false)->pluck('barcode')->toArray(),
+        ]);
+    }
 }

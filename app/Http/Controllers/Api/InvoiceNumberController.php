@@ -10,7 +10,6 @@ class InvoiceNumberController extends Controller
 {
     public function store(Request $request)
     {
-        // Validate
         $request->validate([
             'barcodes'   => 'required|array',
             'barcodes.*' => 'required|string'
@@ -20,7 +19,6 @@ class InvoiceNumberController extends Controller
         $failed  = [];
 
         foreach ($request->barcodes as $barcode) {
-            // Yalnız rəqəm olmalıdır
             if (!ctype_digit($barcode)) {
                 $failed[] = [
                     'number' => $barcode,
@@ -29,7 +27,6 @@ class InvoiceNumberController extends Controller
                 continue;
             }
 
-            // DB-də yoxla
             $existing = InvoiceNumber::where('number', $barcode)->first();
             if ($existing) {
                 $failed[] = [
@@ -39,7 +36,6 @@ class InvoiceNumberController extends Controller
                 continue;
             }
 
-            // Əlavə et
             $new = InvoiceNumber::create([
                 'number' => $barcode,
             ]);
@@ -50,7 +46,6 @@ class InvoiceNumberController extends Controller
             ];
         }
 
-        // Response
         return response()->json([
             'status'  => true,
             'message' => 'Qaimə nömrələrinin yüklənməsi tamamlandı.',
@@ -63,4 +58,20 @@ class InvoiceNumberController extends Controller
             'failed'  => $failed,
         ]);
     }
+
+    public function report()
+    {
+        $invoices = InvoiceNumber::all();
+
+        return response()->json([
+            'status'       => true,
+            'message'      => 'Ümumi invoice nömrələri hesabatı alındı.',
+            'total'        => $invoices->count(),
+            'used'         => $invoices->where('status', true)->count(),
+            'unused'       => $invoices->where('status', false)->count(),
+            'used_list'    => $invoices->where('status', true)->pluck('number')->toArray(),
+            'unused_list'  => $invoices->where('status', false)->pluck('number')->toArray(),
+        ]);
+    }
+
 }

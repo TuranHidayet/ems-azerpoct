@@ -205,4 +205,7 @@ Route::middleware('auth:sanctum')->group(function () {
     //   invoices scan
     Route::post('/company-invoice/scan', [CompanyInvoiceScanController::class, 'scan']);
     Route::post('/invoice-numbers/store', [InvoiceNumberController::class, 'store']);
+    Route::get('/invoice-numbers/report', [InvoiceNumberController::class, 'report']);
+    Route::get('/company-invoices/report/{userId}', [CompanyInvoiceScanController::class, 'report']);
+
 });
