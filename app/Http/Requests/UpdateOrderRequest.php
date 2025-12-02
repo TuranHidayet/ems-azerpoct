@@ -71,6 +71,7 @@ class UpdateOrderRequest extends FormRequest
             'invoice_number' => 'nullable|string|max:50',
             'invoice_image' => 'nullable|string|max:255',
             'sms_notification' => 'nullable|boolean',
+            'distance_km' => 'sometimes|nullable|numeric|min:0',
         ];
     }
 }

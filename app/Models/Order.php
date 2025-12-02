@@ -32,6 +32,11 @@ class Order extends Model
         'receiver_floor',
         'receiver_apartment',
 
+        'sender_lat',
+        'sender_lng',
+        'receiver_lat',
+        'receiver_lng',
+
         // shipment
         'delivery_type_id',
         'package_type_id',
@@ -62,6 +67,7 @@ class Order extends Model
         'invoice_image',
         'sms_notification',
         'is_deleted',
+        'distance_km',
     ];
 
 
@@ -120,6 +126,11 @@ class Order extends Model
         return $this->hasOne(Invoice::class, 'order_id');
     }
 
+    public function paymentStatus()
+    {
+        return $this->belongsTo(PaymentStatus::class, 'payment_status_id');
+    }
+
 
     protected static function booted()
     {
@@ -133,5 +144,10 @@ class Order extends Model
     {
         $extraTotal = $this->extraServices->sum('price');
         return $this->price + $extraTotal;
+    }
+
+    public function getDisplayNameAttribute()
+    {
+        return $this->company_name ?? $this->sender_name;
     }
 }

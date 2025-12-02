@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\CompanyInvoice;
 use App\Models\Order;
 use App\Http\Requests\StoreOrderRequest;
 use App\Http\Requests\UpdateOrderRequest;
@@ -10,6 +11,7 @@ use App\Http\Requests\UpdateDeliveryRequest;
 use App\Models\OrderStatus;
 use App\Models\OrderSource;
 use App\Models\User;
+use App\Models\Zone;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -22,6 +24,7 @@ use Illuminate\Support\Facades\Hash;
 use App\Services\OrderFilterService;
 use App\Services\CacheService;
 use Carbon\Carbon;
+use App\Models\InvoiceNumber;
 
 class OrderController extends Controller
 {
@@ -148,74 +151,42 @@ class OrderController extends Controller
 
             if ($request->filled('user_code')) {
                 $user = User::where('user_code', $request->user_code)->firstOrFail();
+                $data = array_merge($data, [
+                    'sender_name' => $user->name,
+                    'sender_phone' => $user->phone,
+                    'sender_email' => $user->email,
+                    'sender_address' => $user->address,
+                    'sender_building' => $user->building,
+                    'sender_floor' => $user->floor,
+                    'sender_apartment' => $user->apartment,
+                    'company_name' => $user->type === 'corporate' ? $user->name : null,
+                    'user_id' => $user->id,
+                ]);
+            } elseif ($isCorporate || $hasEmail) {
+                $user = User::firstOrCreate(
+                    ['email' => $data['sender_email']],
+                    [
+                        'name' => $isCorporate ? $data['company_name'] : ($data['sender_name'] ?? 'İstifadəçi'),
+                        'phone' => $data['sender_phone'] ?? null,
+                        'password' => Hash::make($plainPassword = Str::random(10)),
+                        'type' => $isCorporate ? 'corporate' : 'individual',
+                        'address' => $data['sender_address'] ?? null,
+                        'building' => $data['sender_building'] ?? null,
+                        'floor' => $data['sender_floor'] ?? null,
+                        'apartment' => $data['sender_apartment'] ?? null,
+                    ]
+                );
 
-                $data['sender_name']      = $user->name;
-                $data['sender_phone']     = $user->phone;
-                $data['sender_email']     = $user->email;
-                $data['sender_address']   = $user->address;
-                $data['sender_building']  = $user->building;
-                $data['sender_floor']     = $user->floor;
-                $data['sender_apartment'] = $user->apartment;
-                $data['company_name']     = $user->type === 'corporate' ? $user->name : null;
-                $data['user_id']          = $user->id;
-            }
-
-            elseif ($isCorporate) {
-                $user = User::where('email', $data['sender_email'])->first();
-
-                if (!$user) {
-                    $plainPassword = Str::random(10);
-
-                    $user = User::create([
-                        'name'       => $data['company_name'],
-                        'email'      => $data['sender_email'],
-                        'phone'      => $data['sender_phone'] ?? null,
-                        'password'   => Hash::make($plainPassword),
-                        'type'       => 'corporate',
-                        'address'    => $data['sender_address'] ?? null,
-                        'building'   => $data['sender_building'] ?? null,
-                        'floor'      => $data['sender_floor'] ?? null,
-                        'apartment'  => $data['sender_apartment'] ?? null,
-                    ]);
-
+                if ($user->wasRecentlyCreated) {
                     UserPasswordLog::create([
-                        'user_id'  => $user->id,
-                        'password' => $plainPassword,
-                    ]);
-                }
-
-                $data['user_id']      = $user->id;
-                $data['company_name'] = $user->name;
-            }
-
-            elseif ($hasEmail) {
-                $user = User::where('email', $data['sender_email'])->first();
-
-                if (!$user) {
-                    $plainPassword = Str::random(10);
-
-                    $user = User::create([
-                        'name'       => $data['sender_name'] ?? 'İstifadəçi',
-                        'email'      => $data['sender_email'],
-                        'phone'      => $data['sender_phone'] ?? null,
-                        'password'   => Hash::make($plainPassword),
-                        'type'       => 'individual',
-                        'address'    => $data['sender_address'] ?? null,
-                        'building'   => $data['sender_building'] ?? null,
-                        'floor'      => $data['sender_floor'] ?? null,
-                        'apartment'  => $data['sender_apartment'] ?? null,
-                    ]);
-
-                    UserPasswordLog::create([
-                        'user_id'  => $user->id,
+                        'user_id' => $user->id,
                         'password' => $plainPassword,
                     ]);
                 }
 
                 $data['user_id'] = $user->id;
-            }
-
-            else {
+                if ($isCorporate) $data['company_name'] = $user->name;
+            } else {
                 $user = null;
                 $data['user_id'] = null;
             }
@@ -223,21 +194,41 @@ class OrderController extends Controller
             $status = OrderStatus::where('key', 'new')->firstOrFail();
             $data['status_id'] = $status->id;
 
+            $data['sender_lat'] = $request->sender_lat;
+            $data['sender_lng'] = $request->sender_lng;
+            $data['receiver_lat'] = $request->receiver_lat;
+            $data['receiver_lng'] = $request->receiver_lng;
+
             $sourceName = match (true) {
                 request()->routeIs('admin.*') => 'dashboard',
                     $request->isFromExcel ?? false => 'excel',
-                    $request->isFromApi ?? false   => 'api',
+                    $request->isFromApi ?? false => 'api',
                 default => 'mobile_app',
             };
-
-            $data['source_id']  = OrderSource::where('name', $sourceName)->value('id');
+            $data['source_id'] = OrderSource::where('name', $sourceName)->value('id');
             $data['created_by'] = auth()->id();
+
+            if (!$request->filled('distance_km')) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'distance_km göndərilməyib.'
+                ], 422);
+            }
+
+            $data['distance_km'] = $request->distance_km;
 
             $order = Order::create($data);
 
             if ($request->has('extra_services')) {
                 $order->extraServices()->sync($request->extra_services);
             }
+
+            $priceData = app(TariffController::class)->calculatePriceInternal($order);
+
+            $order->update([
+                'price' => $priceData['price'],
+                'zone_name' => $priceData['zone_name'] ?? null
+            ]);
 
             CacheService::clearByPrefix('orders');
 
@@ -247,9 +238,9 @@ class OrderController extends Controller
                 'status' => 'success',
                 'message' => 'Sifariş uğurla yaradıldı',
                 'data' => [
-                    'order'         => $order->load(['status', 'source', 'extraServices']),
-                    'user_code'     => $user->user_code ?? null,
-                    'user_email'    => $user->email ?? null,
+                    'order' => $order->load(['status', 'source', 'extraServices']),
+                    'user_code' => $user->user_code ?? null,
+                    'user_email' => $user->email ?? null,
                     'user_password' => $plainPassword,
                 ],
             ], 201);
@@ -274,10 +265,38 @@ class OrderController extends Controller
 
         $data = $request->validated();
 
+        // ÜNVAN DƏYİŞİBSƏ, distance mütləq gəlməlidir
+        $addressFields = [
+            'sender_lat', 'sender_lng',
+            'receiver_lat', 'receiver_lng'
+        ];
+
+        $addressChanged = false;
+
+        foreach ($addressFields as $field) {
+            if ($request->filled($field) && $request->$field != $order->$field) {
+                $addressChanged = true;
+                break;
+            }
+        }
+
+        if ($addressChanged) {
+            if (!$request->filled('distance_km')) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Ünvan dəyişilib, distance_km göndərilməlidir.'
+                ], 422);
+            }
+
+            $data['distance_km'] = $request->distance_km;
+        }
+
+        // Extra services
         if ($request->has('extra_services')) {
             $order->extraServices()->sync($request->extra_services);
         }
 
+        // Update main values
         $order->update($data);
 
         CacheService::clearByPrefix('orders');
@@ -319,8 +338,15 @@ class OrderController extends Controller
             ], 422);
         }
 
+        $oldStatus = $order->status?->key;
+
         $order->courier_id = $courier->id;
+        $order->status_id = OrderStatus::where('key', 'assigned')->value('id'); // 🚀 status dəyişir
         $order->save();
+
+        if ($oldStatus !== $order->status?->key) {
+            event(new OrderStatusChanged($order, $oldStatus, $order->status?->key));
+        }
 
         CacheService::clearByPrefix('orders');
 
@@ -344,12 +370,63 @@ class OrderController extends Controller
             'courier_id'       => 'nullable|exists:users,id',
         ]);
 
-        if (!empty($validated['invoice_image'])) {
-            $image = base64_decode($validated['invoice_image']);
-            $fileName = 'invoice_' . time() . '.png';
-            Storage::disk('public')->put("invoices/{$fileName}", $image);
+        if (!empty($validated['invoice_number'])) {
+            $barcode = $validated['invoice_number'];
 
-            $validated['invoice_image'] = asset("storage/invoices/{$fileName}");
+            CompanyInvoice::where('used_order_id', $order->id)
+                ->update(['status' => false, 'used_order_id' => null, 'used_at' => null]);
+
+            InvoiceNumber::where('used_order_id', $order->id)
+                ->update(['status' => false, 'used_order_id' => null, 'used_at' => null]);
+
+            $companyInvoice = CompanyInvoice::where('barcode', $barcode)->first();
+            if ($companyInvoice) {
+                if ($companyInvoice->used_order_id && $companyInvoice->used_order_id != $order->id) {
+                    return response()->json([
+                        'status'  => false,
+                        'message' => 'Bu barcode artıq başqa orderdə istifadə olunub (CompanyInvoice).',
+                    ], 422);
+                }
+
+                $companyInvoice->update([
+                    'status'        => true,
+                    'used_order_id' => $order->id,
+                    'used_at'       => Carbon::now(),
+                ]);
+
+            } else {
+                $invoiceNumber = InvoiceNumber::where('number', $barcode)->first();
+
+                if (!$invoiceNumber) {
+                    return response()->json([
+                        'status'  => false,
+                        'message' => 'Bu invoice nömrəsi sistemdə yoxdur.',
+                    ], 422);
+                }
+
+                if ($invoiceNumber->used_order_id && $invoiceNumber->used_order_id != $order->id) {
+                    return response()->json([
+                        'status'  => false,
+                        'message' => 'Bu invoice artıq başqa orderdə istifadə olunub (InvoiceNumber).',
+                    ], 422);
+                }
+
+                $invoiceNumber->update([
+                    'status'        => true,
+                    'used_order_id' => $order->id,
+                    'used_at'       => Carbon::now(),
+                ]);
+            }
+        }
+
+        if ($request->filled('invoice_image')) {
+            $imageData = preg_replace('/^data:image\/\w+;base64,/', '', $request->invoice_image);
+            $imageData = str_replace(' ', '+', $imageData);
+            $imageName = 'invoice_' . time() . '_' . uniqid() . '.png';
+
+            Storage::disk('public')->put('invoices/' . $imageName, base64_decode($imageData));
+
+            $validated['invoice_image'] = asset("storage/invoices/$imageName");
         }
 
         $validated['picked_up_date'] = now()->toDateString();
@@ -370,15 +447,19 @@ class OrderController extends Controller
         CacheService::clearByPrefix('orders');
 
         return response()->json([
-            'status' => true,
-            'message' => 'Sifariş yola salındı, kuryer təyin edildi.',
-            'data' => $order->fresh()->load(['courier:id,name', 'status.translations', 'courier.courierDetail:id,user_id,plate_number',]),
+            'status'  => true,
+            'message' => 'Sifariş yola salındı, kuryer təyin edildi və invoice qeyd olundu.',
+            'data'    => $order->fresh()->load([
+                'courier:id,name',
+                'status.translations',
+                'courier.courierDetail:id,user_id,plate_number',
+            ]),
         ]);
     }
 
     public function updateDelivery(UpdateDeliveryRequest $request, $id)
     {
-        $order = Order::find($id);
+        $order = Order::with('status')->find($id);
 
         if (!$order) {
             Log::warning("Sifariş tapılmadı (delivery update): #{$id}");
@@ -390,6 +471,11 @@ class OrderController extends Controller
         }
 
         $validated = $request->validated();
+
+        if ($order->status && $order->status->key === 'delivered') {
+            $validated['delivered_at'] = now();
+        }
+
         $order->update($validated);
 
         CacheService::clearByPrefix('orders');

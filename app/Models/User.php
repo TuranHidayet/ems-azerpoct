@@ -183,6 +183,11 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasOne(CourierDetail::class);
     }
 
+    public function bankAccounts()
+    {
+        return $this->hasMany(UserBankAccount::class);
+    }
+
 }
 
 

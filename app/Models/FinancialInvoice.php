@@ -65,6 +65,11 @@ class FinancialInvoice extends Model
         $this->update(['status' => 'overdue']);
     }
 
+    public function paymentStatus()
+    {
+        return $this->belongsTo(PaymentStatus::class, 'payment_status_id');
+    }
+
     public function recalcTotals(): void
     {
         $without = $this->items()->sum('amount_without_vat');

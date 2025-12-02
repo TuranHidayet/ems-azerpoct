@@ -26,8 +26,18 @@ use App\Http\Controllers\Api\{
     CourierController,
     VehicleController,
     RatingController,
+    TariffController,
+    ZoneController,
+    CourierPaymentController,
+    CompanyInvoiceScanController,
+    InvoiceNumberController,
+    ChatMessageController,
+    CorporateRegisterController,
     FrontendLinkController
 };
+use App\Http\Controllers\Reports\OrderReportController;
+use App\Http\Controllers\Reports\InvoiceReportController;
+
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
 
@@ -39,19 +49,18 @@ Route::prefix('auth')->group(function () {
     Route::post('register/phone', [AuthController::class, 'registerWithPhone']);
     Route::post('send-otp', [AuthController::class, 'sendOtp']);
     Route::post('verify-otp', [AuthController::class, 'verifyOtp']);
-
-    Route::post('/payment/create', [PaymentController::class, 'create']);
-    Route::post('/payment/callback', [PaymentController::class, 'callback']);
-    Route::get('/payment/success', [PaymentController::class, 'success']);
-
-    // Route::post('/payments/initiate', [PaymentController::class, 'initiate'])->name('payments.initiate');
-    // Route::post('/payments/callback', [PaymentController::class, 'callback'])->name('payments.callback');
+    Route::post('/register/corporate', [CorporateRegisterController::class, 'store']);
 });
 
+
+Route::post('/payments/callback', [PaymentController::class, 'callback']);
+Route::get('/payments/success', [PaymentController::class, 'success']);
 // Protected routes
 Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('logout', [AuthController::class, 'logout']);
+
+    Route::post('/auth/payments/initiate', [PaymentController::class, 'create']);
 
     // Email verification
     Route::prefix('email')->name('verification.')->group(function () {
@@ -170,4 +179,38 @@ Route::middleware('auth:sanctum')->group(function () {
     // Rating
     Route::post('/rating', [RatingController::class, 'store']);
     Route::get('/user/{id}/rating', [RatingController::class, 'userRating']);
+
+    // Tariffs
+    Route::apiResource('tariffs', TariffController::class);
+    Route::post('/calculate-price', [TariffController::class, 'calculatePrice']);
+
+
+    // Zona
+    Route::apiResource('zones', ZoneController::class);
+
+    // Reports
+    Route::prefix('reports')->group(function () {
+        Route::get('orders', [OrderReportController::class, 'index']);
+
+        Route::get('payment-method', [OrderReportController::class, 'paymentMethodReport']);
+        Route::get('invoice-payment', [InvoiceReportController::class, 'invoicePaymentStatus']);
+
+
+        Route::get('revenue', [\App\Http\Controllers\Reports\RevenueReportController::class, 'index']);
+    });
+
+    //  Courier Payments
+    Route::apiResource('courier-payments', CourierPaymentController::class);
+
+    //   invoices scan
+    Route::post('/company-invoice/scan', [CompanyInvoiceScanController::class, 'scan']);
+    Route::post('/invoice-numbers/store', [InvoiceNumberController::class, 'store']);
+    Route::get('/invoice-numbers/report', [InvoiceNumberController::class, 'report']);
+    Route::get('/company-invoices/report/{userId}', [CompanyInvoiceScanController::class, 'report']);
+
+
+    //  Chat
+    Route::get('/orders/{order}/chat', [ChatMessageController::class, 'index']);
+    Route::get('/chat/all', [ChatMessageController::class, 'userChats']);
+    Route::post('/orders/{order}/chat', [ChatMessageController::class, 'store']);
 });
