@@ -194,6 +194,11 @@ class OrderController extends Controller
             $status = OrderStatus::where('key', 'new')->firstOrFail();
             $data['status_id'] = $status->id;
 
+            $data['sender_lat'] = $request->sender_lat;
+            $data['sender_lng'] = $request->sender_lng;
+            $data['receiver_lat'] = $request->receiver_lat;
+            $data['receiver_lng'] = $request->receiver_lng;
+
             $sourceName = match (true) {
                 request()->routeIs('admin.*') => 'dashboard',
                     $request->isFromExcel ?? false => 'excel',
@@ -202,6 +207,13 @@ class OrderController extends Controller
             };
             $data['source_id'] = OrderSource::where('name', $sourceName)->value('id');
             $data['created_by'] = auth()->id();
+
+            if (!$request->filled('distance_km')) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'distance_km göndərilməyib.'
+                ], 422);
+            }
 
             $data['distance_km'] = $request->distance_km;
 
@@ -253,10 +265,38 @@ class OrderController extends Controller
 
         $data = $request->validated();
 
+        // ÜNVAN DƏYİŞİBSƏ, distance mütləq gəlməlidir
+        $addressFields = [
+            'sender_lat', 'sender_lng',
+            'receiver_lat', 'receiver_lng'
+        ];
+
+        $addressChanged = false;
+
+        foreach ($addressFields as $field) {
+            if ($request->filled($field) && $request->$field != $order->$field) {
+                $addressChanged = true;
+                break;
+            }
+        }
+
+        if ($addressChanged) {
+            if (!$request->filled('distance_km')) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Ünvan dəyişilib, distance_km göndərilməlidir.'
+                ], 422);
+            }
+
+            $data['distance_km'] = $request->distance_km;
+        }
+
+        // Extra services
         if ($request->has('extra_services')) {
             $order->extraServices()->sync($request->extra_services);
         }
 
+        // Update main values
         $order->update($data);
 
         CacheService::clearByPrefix('orders');
@@ -379,11 +419,14 @@ class OrderController extends Controller
             }
         }
 
-        if (!empty($validated['invoice_image'])) {
-            $image = base64_decode($validated['invoice_image']);
-            $fileName = 'invoice_' . time() . '.png';
-            Storage::disk('public')->put("invoices/{$fileName}", $image);
-            $validated['invoice_image'] = asset("storage/invoices/{$fileName}");
+        if ($request->filled('invoice_image')) {
+            $imageData = preg_replace('/^data:image\/\w+;base64,/', '', $request->invoice_image);
+            $imageData = str_replace(' ', '+', $imageData);
+            $imageName = 'invoice_' . time() . '_' . uniqid() . '.png';
+
+            Storage::disk('public')->put('invoices/' . $imageName, base64_decode($imageData));
+
+            $validated['invoice_image'] = asset("storage/invoices/$imageName");
         }
 
         $validated['picked_up_date'] = now()->toDateString();
@@ -416,7 +459,7 @@ class OrderController extends Controller
 
     public function updateDelivery(UpdateDeliveryRequest $request, $id)
     {
-        $order = Order::find($id);
+        $order = Order::with('status')->find($id);
 
         if (!$order) {
             Log::warning("Sifariş tapılmadı (delivery update): #{$id}");
@@ -428,6 +471,11 @@ class OrderController extends Controller
         }
 
         $validated = $request->validated();
+
+        if ($order->status && $order->status->key === 'delivered') {
+            $validated['delivered_at'] = now();
+        }
+
         $order->update($validated);
 
         CacheService::clearByPrefix('orders');

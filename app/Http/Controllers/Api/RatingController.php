@@ -23,10 +23,16 @@ class RatingController extends Controller
 
         $user = auth()->user();
 
-        $completedStatus = OrderStatus::where('key', 'completed')->first()->id;
+        $completedStatusId = OrderStatus::where('key', 'delivered')->value('id');
+
+        if (!$completedStatusId) {
+            return response()->json([
+                'message' => 'Reytinq vermək üçün sifarişin əvvəlcə tamamlanmış statusuna keçməsi tələb olunur.'
+            ], 400);
+        }
 
         $order = Order::where('id', $request->order_id)
-            ->where('status_id', $completedStatus)
+            ->where('status_id', $completedStatusId)
             ->first();
 
         if (!$order || ($order->user_id != $user->id && $order->courier_id != $user->id)) {
@@ -66,11 +72,38 @@ class RatingController extends Controller
 
     public function userRating($id)
     {
+        $ratings = Rating::with([
+            'fromUser:id,name',
+            'toUser:id,name',
+            'order:id,company_name,sender_name'
+        ])
+            ->where('to_user_id', $id)
+            ->latest()
+            ->get()
+            ->map(function ($item) {
+                return [
+                    'id' => $item->id,
+                    'order_id' => $item->order_id,
+                    'order_name' => $item->order?->display_name,
+                    'from_user' => [
+                        'id' => $item->fromUser?->id,
+                        'name' => $item->fromUser?->name,
+                    ],
+                    'to_user' => [
+                        'id' => $item->toUser?->id,
+                        'name' => $item->toUser?->name,
+                    ],
+                    'rating' => $item->rating,
+                    'comment' => $item->comment,
+                    'created_at' => $item->created_at,
+                ];
+            });
+
         $average = Rating::where('to_user_id', $id)->avg('rating');
 
         return response()->json([
             'avg_rating' => round($average ?? 0, 2),
-            'reviews' => Rating::where('to_user_id', $id)->latest()->get()
+            'reviews' => $ratings
         ]);
     }
 }

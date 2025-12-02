@@ -112,10 +112,8 @@ class OrderFilterService
             $query->where('promo_code', $filters['promo_code']);
         }
 
-        if (!empty($filters['invoice'])) {
-            $query->whereHas('invoice', function ($q) use ($filters) {
-                $q->where('invoice_number', 'like', '%' . $filters['invoice'] . '%');
-            });
+        if (!empty($filters['invoice_number'])) {
+            $query->where('invoice_number', $filters['invoice_number']);
         }
 
         $sortField = $filters['sort_field'] ?? 'created_at';

@@ -31,6 +31,8 @@ use App\Http\Controllers\Api\{
     CourierPaymentController,
     CompanyInvoiceScanController,
     InvoiceNumberController,
+    ChatMessageController,
+    CorporateRegisterController,
     FrontendLinkController
 };
 use App\Http\Controllers\Reports\OrderReportController;
@@ -47,9 +49,7 @@ Route::prefix('auth')->group(function () {
     Route::post('register/phone', [AuthController::class, 'registerWithPhone']);
     Route::post('send-otp', [AuthController::class, 'sendOtp']);
     Route::post('verify-otp', [AuthController::class, 'verifyOtp']);
-
-
-
+    Route::post('/register/corporate', [CorporateRegisterController::class, 'store']);
 });
 
 
@@ -208,4 +208,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/invoice-numbers/report', [InvoiceNumberController::class, 'report']);
     Route::get('/company-invoices/report/{userId}', [CompanyInvoiceScanController::class, 'report']);
 
+
+    //  Chat
+    Route::get('/orders/{order}/chat', [ChatMessageController::class, 'index']);
+    Route::get('/chat/all', [ChatMessageController::class, 'userChats']);
+    Route::post('/orders/{order}/chat', [ChatMessageController::class, 'store']);
 });

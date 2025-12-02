@@ -116,61 +116,32 @@ class TariffController extends Controller
     public function calculatePrice(Request $request)
     {
         $request->validate([
-            'distance_km' => 'required|numeric|min:0',
-            'weight' => 'required|numeric|min:0',
+            'distance_km'      => 'required|numeric|min:0',
+            'weight'           => 'required|numeric|min:0',
             'delivery_type_id' => 'required|exists:delivery_types,id',
-            'package_type_id' => 'required|exists:package_types,id'
+            'package_type_id'  => 'required|exists:package_types,id'
         ]);
 
-        // find zone by distance
-        $zone = Zone::where('km_limit', '>=', $request->distance_km)
-            ->orderBy('km_limit')
-            ->first();
+        // Request-i obyektə çeviririk
+        $orderObj = (object) $request->all();
 
-        if (!$zone) {
-            Log::warning('Zone not found', ['distance' => $request->distance_km]);
+        // daxili hesablayan metod
+        $result = $this->calculatePriceInternal($orderObj);
+
+        if ($result['price'] == 0) {
             return response()->json([
-                'status' => false,
-                'message' => 'No zone found for this distance',
-                'data' => null
+                'status'  => false,
+                'message' => $result['message'],
+                'data'    => null
             ]);
         }
-
-        // find tariff for that zone
-        $tariff = Tariff::where('zone_id', $zone->id)
-            ->where('delivery_type_id', $request->delivery_type_id)
-            ->where('package_type_id', $request->package_type_id)
-            ->where('weight_min', '<=', $request->weight)
-            ->where('weight_max', '>=', $request->weight)
-            ->first();
-
-        if (!$tariff) {
-            Log::warning('Tariff not found zone', [
-                'zone' => $zone->id,
-                'weight' => $request->weight
-            ]);
-
-            return response()->json([
-                'status' => false,
-                'message' => 'No tariff for selected parameters',
-                'data' => null
-            ]);
-        }
-
-        $price = $tariff->base_price;
-
-        Log::info('Price calculated', [
-            'price' => $price,
-            'zone' => $zone->name,
-            'distance' => $request->distance_km
-        ]);
 
         return response()->json([
-            'status' => true,
+            'status'  => true,
             'message' => 'Price calculated',
-            'data' => [
-                'price' => $price,
-                'zone' => $zone->name,
+            'data'    => [
+                'price'       => $result['price'],
+                'zone'        => $result['zone_name'],
                 'distance_km' => $request->distance_km
             ]
         ]);
@@ -178,20 +149,24 @@ class TariffController extends Controller
 
     public function calculatePriceInternal($order)
     {
-        // find zone by distance
         $zone = Zone::where('km_limit', '>=', $order->distance_km)
             ->orderBy('km_limit')
             ->first();
 
         if (!$zone) {
+            $zone = Zone::orderBy('km_limit')->first();
+        }
+
+        if (!$zone) {
             return [
-                'price' => 0,
-                'zone_name' => null,
-                'message' => 'Zone tapılmadı'
+                'price'      => 0,
+                'zone_name'  => null,
+                'message'    => 'Zone tapılmadı'
             ];
         }
 
-        // find tariff for that zone
+        Log::info('Zone found', ['zone_id' => $zone->id, 'zone_name' => $zone->name]);
+
         $tariff = Tariff::where('zone_id', $zone->id)
             ->where('delivery_type_id', $order->delivery_type_id)
             ->where('package_type_id', $order->package_type_id)
@@ -199,18 +174,25 @@ class TariffController extends Controller
             ->where('weight_max', '>=', $order->weight)
             ->first();
 
+        Log::info('Tariff search', [
+            'zone_id' => $zone->id,
+            'delivery_type_id' => $order->delivery_type_id,
+            'package_type_id' => $order->package_type_id,
+            'weight' => $order->weight,
+            'found' => $tariff ? 'yes' : 'no'
+        ]);
+
         if (!$tariff) {
             return [
-                'price' => 0,
-                'zone_name' => $zone->name,
-                'message' => 'Tarif tapılmadı'
+                'price'      => 0,
+                'zone_name'  => $zone->name,
+                'message'    => 'Tarif tapılmadı - Zone: ' . $zone->name . ', DeliveryType: ' . $order->delivery_type_id . ', PackageType: ' . $order->package_type_id
             ];
         }
 
         return [
-            'price' => $tariff->base_price,
-            'zone_name' => $zone->name
+            'price'      => $tariff->base_price,
+            'zone_name'  => $zone->name
         ];
     }
-
 }

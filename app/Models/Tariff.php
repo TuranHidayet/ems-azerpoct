@@ -16,4 +16,9 @@ class Tariff extends Model
         'base_price',
         'is_active'
     ];
+
+    public function zone()
+    {
+        return $this->belongsTo(Zone::class, 'zone_id');
+    }
 }

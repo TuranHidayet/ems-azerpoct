@@ -75,7 +75,13 @@ class StoreOrderRequest extends FormRequest
             'invoice_number' => 'nullable|string|max:50',
             'invoice_image' => 'nullable|string|max:255',
             'sms_notification' => 'nullable|boolean',
-            'distance_km' => 'required|numeric|min:0.1',
+            'distance_km' => 'nullable|numeric|min:0.1',
+
+            // kordinatlar
+            'sender_lat'     => 'nullable|numeric',
+            'sender_lng'     => 'nullable|numeric',
+            'receiver_lat'   => 'nullable|numeric',
+            'receiver_lng'   => 'nullable|numeric',
         ];
     }
 }
