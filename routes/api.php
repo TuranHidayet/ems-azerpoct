@@ -216,7 +216,10 @@ Route::middleware('auth:sanctum')->group(function () {
 Route::post('/payments/callback', [PaymentController::class, 'callback']);
 Route::get('/payments/success', [PaymentController::class, 'success']);
 
+Route::middleware(['apiKey'])->post('/create-api-key', [UserController::class, 'createApiKey']);
+
 Route::middleware('api.key')->prefix('external')->group(function () {
-    Route::post('/orders', [\App\Http\Controllers\External\OrderExternalController::class, 'store']);
-    Route::get('/orders', [\App\Http\Controllers\External\OrderExternalController::class, 'index']);
+    Route::post('/orders', [OrderController::class, 'store']);
+    Route::get('/orders/{id}', [OrderController::class, 'show']);
+    Route::get('/orders', [OrderController::class, 'index']);
 });

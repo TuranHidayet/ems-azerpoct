@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateUserRequest;
+use App\Models\ApiKey;
 use App\Models\Role;
 use Illuminate\Http\Request;
 use App\Models\User;

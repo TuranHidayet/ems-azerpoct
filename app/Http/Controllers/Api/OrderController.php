@@ -548,14 +548,14 @@ class OrderController extends Controller
     public function deleted()
     {
         $orders = Order::withoutGlobalScope('not_deleted')
-        ->with([
-            'user:id,name',
-            'courier:id,name',
-            'deliveryType.translations:id,delivery_type_id,name',
-            'packageType.translations:id,package_type_id,name',
-            'paymentMethod.translations:id,payment_method_id,name',
-            'status.translations:id,order_status_id,title',
-        ])
+            ->with([
+                'user:id,name',
+                'courier:id,name',
+                'deliveryType.translations:id,delivery_type_id,name',
+                'packageType.translations:id,package_type_id,name',
+                'paymentMethod.translations:id,payment_method_id,name',
+                'status.translations:id,order_status_id,title',
+            ])
             ->where('is_deleted', 1)
             ->latest()
             ->get();
