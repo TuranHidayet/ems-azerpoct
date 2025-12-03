@@ -27,11 +27,19 @@ class CorporateRegisterRequest extends FormRequest
                     ->numbers()
                     ->symbols()
             ],
-            'role_id' => 'required|exists:roles,id',
+            'role_id' => 'nullable|exists:roles,id',
+
+            'address' => 'nullable|string|max:255',
+            'building' => 'nullable|string|max:50',
+            'floor' => 'nullable|string|max:50',
+            'apartment' => 'nullable|string|max:50',
 
             // Bank məlumatları
             'currency' => 'required|string|max:10',
             'bank_name' => 'required|string|max:255',
+            'bank_email' => 'nullable|email|max:255',
+            'bank_phone' => 'nullable|string|max:20',
+            'bank_address' => 'nullable|string|max:255',
             'branch_code' => 'nullable|string|max:50',
             'bank_voen' => 'nullable|string|max:50',
             'swift_code' => 'nullable|string|max:50',
@@ -39,6 +47,8 @@ class CorporateRegisterRequest extends FormRequest
             'beneficiary_name' => 'required|string|max:255',
             'beneficiary_account' => 'required|string|max:100',
             'beneficiary_voen' => 'nullable|string|max:50',
+            'files' => 'nullable|array',
+            'files.*' => 'file|mimes:pdf,jpg,jpeg,png|max:5120',
         ];
     }
 
@@ -52,6 +62,21 @@ class CorporateRegisterRequest extends FormRequest
             'bank_name.required' => 'Bank adı mütləqdir',
             'beneficiary_name.required' => 'Benefisiar adı mütləqdir',
             'beneficiary_account.required' => 'Hesab (IBAN) mütləqdir',
+            'files.*.mimes' => 'Fayl formatı düzgün deyil. Yalnız pdf, jpg, jpeg, png ola bilər.',
+            'files.*.max' => 'Fayl maksimum 5MB ola bilər.',
+
+            'address.string' => 'Ünvan düzgün formatda olmalıdır',
+            'address.max' => 'Ünvan maksimum 255 simvol ola bilər',
+            'building.string' => 'Bina düzgün formatda olmalıdır',
+            'building.max' => 'Bina maksimum 50 simvol ola bilər',
+            'floor.string' => 'Mərtəbə düzgün formatda olmalıdır',
+            'floor.max' => 'Mərtəbə maksimum 50 simvol ola bilər',
+            'apartment.string' => 'Mənzil düzgün formatda olmalıdır',
+            'apartment.max' => 'Mənzil maksimum 50 simvol ola bilər',
+            'bank_email.email' => 'Bank email düzgün formatda olmalıdır',
+            'bank_email.max' => 'Bank email maksimum 255 simvol ola bilər',
+            'bank_phone.string' => 'Bank telefon düzgün formatda olmalıdır',
+            'bank_phone.max' => 'Bank telefon maksimum 20 simvol ola bilər',
         ];
     }
 }

@@ -16,7 +16,7 @@ class OrderStatusController extends Controller
 
         $statuses = OrderStatus::with(['translations' => function ($q) use ($locale) {
             $q->where('locale', $locale);
-        }])->get();
+        }])->orderBy('position')->get();
 
         $data = $statuses->map(function ($status) use ($locale) {
             $t = $status->translate($locale);
@@ -120,7 +120,6 @@ class OrderStatusController extends Controller
         ]);
     }
 
-
     public function destroy(OrderStatus $order_status)
     {
         $status = $order_status;
@@ -134,6 +133,20 @@ class OrderStatusController extends Controller
             'status' => 'success',
             'message' => 'Status silindi',
             'data' => null
+        ]);
+    }
+
+    public function reorder(Request $request)
+    {
+        $order = $request->input('order'); // [3, 1, 5, 2, 4] kimi ID-lər sırası
+
+        foreach ($order as $index => $id) {
+            OrderStatus::where('id', $id)->update(['position' => $index + 1]);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Statuslar yenidən sıralandı'
         ]);
     }
 }

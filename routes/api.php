@@ -52,9 +52,6 @@ Route::prefix('auth')->group(function () {
     Route::post('/register/corporate', [CorporateRegisterController::class, 'store']);
 });
 
-
-Route::post('/payments/callback', [PaymentController::class, 'callback']);
-Route::get('/payments/success', [PaymentController::class, 'success']);
 // Protected routes
 Route::middleware('auth:sanctum')->group(function () {
 
@@ -137,6 +134,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // System configurations
     Route::apiResource('order-statuses', OrderStatusController::class);
+    Route::post('/order-statuses/reorder', [OrderStatusController::class, 'reorder']);
     Route::apiResource('delivery-types', DeliveryTypeController::class);
     Route::apiResource('package-types', PackageTypeController::class);
     Route::apiResource('payment-methods', PaymentMethodController::class);
@@ -213,4 +211,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/orders/{order}/chat', [ChatMessageController::class, 'index']);
     Route::get('/chat/all', [ChatMessageController::class, 'userChats']);
     Route::post('/orders/{order}/chat', [ChatMessageController::class, 'store']);
+});
+
+Route::post('/payments/callback', [PaymentController::class, 'callback']);
+Route::get('/payments/success', [PaymentController::class, 'success']);
+
+Route::middleware(['apiKey'])->post('/create-api-key', [UserController::class, 'createApiKey']);
+
+Route::middleware('api.key')->prefix('external')->group(function () {
+    Route::post('/orders', [OrderController::class, 'store']);
+    Route::get('/orders/{id}', [OrderController::class, 'show']);
+    Route::get('/orders', [OrderController::class, 'index']);
 });

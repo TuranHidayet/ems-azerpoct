@@ -73,7 +73,13 @@ class CompanyInvoiceScanController extends Controller
             'total'        => $invoices->count(),
             'used'         => $invoices->where('status', true)->count(),
             'unused'       => $invoices->where('status', false)->count(),
-            'used_list'    => $invoices->where('status', true)->pluck('barcode')->toArray(),
+            'used_list'    => $invoices->where('status', true)->map(function ($item) {
+                return [
+                    'barcode'       => $item->barcode,
+                    'order_id'      => $item->used_order_id,
+                    'company_name'  => optional($item->order)->company_name,
+                ];
+            }),
             'unused_list'  => $invoices->where('status', false)->pluck('barcode')->toArray(),
         ]);
     }

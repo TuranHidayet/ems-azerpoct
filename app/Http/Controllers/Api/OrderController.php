@@ -265,7 +265,6 @@ class OrderController extends Controller
 
         $data = $request->validated();
 
-        // ÜNVAN DƏYİŞİBSƏ, distance mütləq gəlməlidir
         $addressFields = [
             'sender_lat', 'sender_lng',
             'receiver_lat', 'receiver_lng'
@@ -280,23 +279,29 @@ class OrderController extends Controller
             }
         }
 
-        if ($addressChanged) {
-            if (!$request->filled('distance_km')) {
-                return response()->json([
-                    'status' => false,
-                    'message' => 'Ünvan dəyişilib, distance_km göndərilməlidir.'
-                ], 422);
-            }
+        if ($addressChanged && !$request->filled('distance_km')) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Ünvan dəyişilib, distance_km göndərilməlidir.'
+            ], 422);
+        }
 
+        foreach ($addressFields as $field) {
+            if ($request->filled($field)) {
+                $data[$field] = $request->$field;
+            } else {
+                $data[$field] = $order->$field;
+            }
+        }
+
+        if ($request->filled('distance_km')) {
             $data['distance_km'] = $request->distance_km;
         }
 
-        // Extra services
         if ($request->has('extra_services')) {
             $order->extraServices()->sync($request->extra_services);
         }
 
-        // Update main values
         $order->update($data);
 
         CacheService::clearByPrefix('orders');
@@ -543,14 +548,14 @@ class OrderController extends Controller
     public function deleted()
     {
         $orders = Order::withoutGlobalScope('not_deleted')
-        ->with([
-            'user:id,name',
-            'courier:id,name',
-            'deliveryType.translations:id,delivery_type_id,name',
-            'packageType.translations:id,package_type_id,name',
-            'paymentMethod.translations:id,payment_method_id,name',
-            'status.translations:id,order_status_id,title',
-        ])
+            ->with([
+                'user:id,name',
+                'courier:id,name',
+                'deliveryType.translations:id,delivery_type_id,name',
+                'packageType.translations:id,package_type_id,name',
+                'paymentMethod.translations:id,payment_method_id,name',
+                'status.translations:id,order_status_id,title',
+            ])
             ->where('is_deleted', 1)
             ->latest()
             ->get();

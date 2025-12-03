@@ -69,7 +69,15 @@ class InvoiceNumberController extends Controller
             'total'        => $invoices->count(),
             'used'         => $invoices->where('status', true)->count(),
             'unused'       => $invoices->where('status', false)->count(),
-            'used_list'    => $invoices->where('status', true)->pluck('number')->toArray(),
+            'used_list' => $invoices->where('status', true)
+                ->values()
+                ->map(function ($item) {
+                    return [
+                        'number'        => $item->number,
+                        'used_order_id'      => $item->used_order_id,
+                        'sender_name'  => optional($item->order)->sender_name ?? null,
+                    ];
+                }),
             'unused_list'  => $invoices->where('status', false)->pluck('number')->toArray(),
         ]);
     }
