@@ -265,7 +265,6 @@ class OrderController extends Controller
 
         $data = $request->validated();
 
-        // ÜNVAN DƏYİŞİBSƏ, distance mütləq gəlməlidir
         $addressFields = [
             'sender_lat', 'sender_lng',
             'receiver_lat', 'receiver_lng'
@@ -280,23 +279,29 @@ class OrderController extends Controller
             }
         }
 
-        if ($addressChanged) {
-            if (!$request->filled('distance_km')) {
-                return response()->json([
-                    'status' => false,
-                    'message' => 'Ünvan dəyişilib, distance_km göndərilməlidir.'
-                ], 422);
-            }
+        if ($addressChanged && !$request->filled('distance_km')) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Ünvan dəyişilib, distance_km göndərilməlidir.'
+            ], 422);
+        }
 
+        foreach ($addressFields as $field) {
+            if ($request->filled($field)) {
+                $data[$field] = $request->$field;
+            } else {
+                $data[$field] = $order->$field;
+            }
+        }
+
+        if ($request->filled('distance_km')) {
             $data['distance_km'] = $request->distance_km;
         }
 
-        // Extra services
         if ($request->has('extra_services')) {
             $order->extraServices()->sync($request->extra_services);
         }
 
-        // Update main values
         $order->update($data);
 
         CacheService::clearByPrefix('orders');

@@ -12,4 +12,9 @@ class InvoiceNumber extends Model
         'used_order_id',
         'used_at'
     ];
+
+    public function order()
+    {
+        return $this->belongsTo(Order::class, 'used_order_id');
+    }
 }

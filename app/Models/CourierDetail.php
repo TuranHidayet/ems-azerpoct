@@ -14,6 +14,7 @@ class CourierDetail extends Model
         'vehicle_id',
         'plate_number',
         'image',
+        'password_plain',
     ];
 
     public function user()

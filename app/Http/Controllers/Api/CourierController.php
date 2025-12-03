@@ -85,6 +85,7 @@ class CourierController extends Controller
                 'vehicle_id'   => $request->vehicle_id,
                 'plate_number' => $request->plate_number,
                 'image'        => $imagePath,
+                'password_plain'  => $request->password,
             ]);
 
             DB::commit();
