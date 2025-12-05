@@ -160,6 +160,7 @@ class TariffController extends Controller
         if (!$zone) {
             return [
                 'price'      => 0,
+                'zone_id'    => null,
                 'zone_name'  => null,
                 'message'    => 'Zone tapılmadı'
             ];
@@ -185,6 +186,7 @@ class TariffController extends Controller
         if (!$tariff) {
             return [
                 'price'      => 0,
+                'zone_id'    => $zone->id,
                 'zone_name'  => $zone->name,
                 'message'    => 'Tarif tapılmadı - Zone: ' . $zone->name . ', DeliveryType: ' . $order->delivery_type_id . ', PackageType: ' . $order->package_type_id
             ];
@@ -192,6 +194,7 @@ class TariffController extends Controller
 
         return [
             'price'      => $tariff->base_price,
+            'zone_id'    => $zone->id,
             'zone_name'  => $zone->name
         ];
     }

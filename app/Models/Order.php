@@ -150,4 +150,9 @@ class Order extends Model
     {
         return $this->company_name ?? $this->sender_name;
     }
+
+    public function rating()
+    {
+        return $this->hasOne(Rating::class, 'order_id');
+    }
 }

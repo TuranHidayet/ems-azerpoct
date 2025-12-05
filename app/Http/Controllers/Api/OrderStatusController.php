@@ -14,7 +14,10 @@ class OrderStatusController extends Controller
     {
         $locale = $request->query('lang', app()->getLocale());
 
-        $statuses = OrderStatus::with(['translations' => function ($q) use ($locale) {
+        $statuses = OrderStatus::withCount(['orders' => function($query) {
+            $query->where('is_deleted', 0);
+        }])
+            ->with(['translations' => function ($q) use ($locale) {
             $q->where('locale', $locale);
         }])->orderBy('position')->get();
 
@@ -24,6 +27,7 @@ class OrderStatusController extends Controller
                 'id' => $status->id,
                 'key' => $status->key,
                 'title' => $t->title ?? null,
+                'orders_count' => $status->orders_count,
             ];
         });
 

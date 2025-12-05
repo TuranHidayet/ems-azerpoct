@@ -48,6 +48,10 @@ class OrderFilterService
             $query->where('user_id', $filters['user_id']);
         }
 
+        if (isset($filters['user_id_filter'])) {
+            $query->where('user_id', $filters['user_id_filter']);
+        }
+
         if (!empty($filters['created_by'])) {
             $query->where('created_by', $filters['created_by']);
         }

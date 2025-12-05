@@ -218,8 +218,10 @@ Route::get('/payments/success', [PaymentController::class, 'success']);
 
 Route::middleware(['apiKey'])->post('/create-api-key', [UserController::class, 'createApiKey']);
 
-Route::middleware('api.key')->prefix('external')->group(function () {
+Route::middleware('api_key')->prefix('external')->group(function () {
+    Route::get('/orders', [OrderController::class, 'index']);
     Route::post('/orders', [OrderController::class, 'store']);
     Route::get('/orders/{id}', [OrderController::class, 'show']);
-    Route::get('/orders', [OrderController::class, 'index']);
+    Route::put('/orders/{id}', [OrderController::class, 'update']);
+    Route::delete('/orders/{id}', [OrderController::class, 'destroy']);
 });
