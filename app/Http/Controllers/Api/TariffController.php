@@ -116,16 +116,40 @@ class TariffController extends Controller
     public function calculatePrice(Request $request)
     {
         $request->validate([
-            'distance_km'      => 'required|numeric|min:0',
-            'weight'           => 'required|numeric|min:0',
-            'delivery_type_id' => 'required|exists:delivery_types,id',
-            'package_type_id'  => 'required|exists:package_types,id'
+            'receiver_lat'      => 'required|numeric',
+            'receiver_lng'      => 'required|numeric',
+            'delivery_type_id'  => 'required|exists:delivery_types,id',
+            'package_type_id'   => 'required|exists:package_types,id',
+            'weight'            => 'required|numeric|min:0'
         ]);
 
-        // Request-i obyektə çeviririk
-        $orderObj = (object) $request->all();
+        // Statik koordinatlar (ofis və ya başlanğıc nöqtəsi)
+        $startLat = env('START_LAT', 40.4093);
+        $startLng = env('START_LNG', 49.8671);
 
-        // daxili hesablayan metod
+        // Google Directions API ilə real məsafə
+        $distance = $this->getGoogleDistance(
+            $startLat,
+            $startLng,
+            $request->receiver_lat,
+            $request->receiver_lng
+        );
+
+        if (!$distance) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Google məsafəni hesablaya bilmədi'
+            ], 500);
+        }
+
+        // Order obyektini tarif hesablamasına göndəririk
+        $orderObj = (object)[
+            'distance_km'      => $distance,
+            'weight'           => $request->weight,
+            'delivery_type_id' => $request->delivery_type_id,
+            'package_type_id'  => $request->package_type_id
+        ];
+
         $result = $this->calculatePriceInternal($orderObj);
 
         if ($result['price'] == 0) {
@@ -142,7 +166,7 @@ class TariffController extends Controller
             'data'    => [
                 'price'       => $result['price'],
                 'zone'        => $result['zone_name'],
-                'distance_km' => $request->distance_km
+                'distance_km' => $distance
             ]
         ]);
     }
@@ -162,7 +186,7 @@ class TariffController extends Controller
                 'price'      => 0,
                 'zone_id'    => null,
                 'zone_name'  => null,
-                'message'    => 'Zone tapılmadı'
+                'message'    => 'Zona tapılmadı'
             ];
         }
 
@@ -198,4 +222,26 @@ class TariffController extends Controller
             'zone_name'  => $zone->name
         ];
     }
+
+    private function getGoogleDistance($startLat, $startLng, $endLat, $endLng)
+    {
+        $apiKey = env('GOOGLE_MAPS_API_KEY');
+
+        $url = "https://maps.googleapis.com/maps/api/directions/json?origin=$startLat,$startLng&destination=$endLat,$endLng&key=$apiKey";
+
+        $response = file_get_contents($url);
+        $data = json_decode($response, true);
+
+        if (!isset($data['routes'][0]['legs'][0]['distance']['value'])) {
+            Log::warning('Google Directions API error', [
+                'response' => $data
+            ]);
+            return null;
+        }
+
+        // Metr → km
+        $meters = $data['routes'][0]['legs'][0]['distance']['value'];
+        return round($meters / 1000, 2);
+    }
+
 }

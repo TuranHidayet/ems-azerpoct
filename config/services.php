@@ -44,5 +44,7 @@ return [
         'callback_url' => env('KAPITAL_CALLBACK_URL'),
     ],
 
-
+    'google_maps' => [
+        'key' => env('GOOGLE_MAPS_API_KEY'),
+    ],
 ];

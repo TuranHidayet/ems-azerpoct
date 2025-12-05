@@ -275,20 +275,31 @@ class OrderController extends Controller
                 request()->routeIs('admin.*') => 'dashboard',
                     $request->isFromExcel ?? false => 'excel',
                     $request->isFromApi ?? false => 'api',
-                $request->has('api_user_id') => 'api', // ✅ API key üçün
+                $request->has('api_user_id') => 'api',
                 default => 'mobile_app',
             };
             $data['source_id'] = OrderSource::where('name', $sourceName)->value('id');
             $data['created_by'] = auth()->id() ?? $request->api_user_id ?? null;
 
             if (!$request->filled('distance_km')) {
-                return response()->json([
-                    'status' => false,
-                    'message' => 'distance_km göndərilməyib.'
-                ], 422);
-            }
+                $distanceKm = \App\Services\DistanceService::calculateDistance(
+                    $request->sender_lat,
+                    $request->sender_lng,
+                    $request->receiver_lat,
+                    $request->receiver_lng
+                );
 
-            $data['distance_km'] = $request->distance_km;
+                if (!$distanceKm) {
+                    return response()->json([
+                        'status' => false,
+                        'message' => 'Məsafə hesablana bilmədi. Xahiş olunur koordinatları yoxlayın.'
+                    ], 422);
+                }
+
+                $data['distance_km'] = $distanceKm;
+            } else {
+                $data['distance_km'] = $request->distance_km;
+            }
 
             $order = Order::create($data);
 
