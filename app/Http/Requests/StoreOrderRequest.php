@@ -69,11 +69,12 @@ class StoreOrderRequest extends FormRequest
             'delivery_date' => 'nullable|date',
             'delivery_time' => 'nullable',
             'received_by' => 'nullable|string|max:255',
+            'receiver_signature' => 'nullable|string',
             'delivery_note' => 'nullable|string',
             'courier_id' => 'nullable|integer|exists:users,id',
             'promo_code' => 'nullable|string|max:50',
             'invoice_number' => 'nullable|string|max:50',
-            'invoice_image' => 'nullable|string|max:255',
+            'invoice_image' => 'nullable|string',
             'sms_notification' => 'nullable|boolean',
             'distance_km' => 'required|numeric|min:0.1',
 

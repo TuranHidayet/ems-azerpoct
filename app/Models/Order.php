@@ -60,6 +60,7 @@ class Order extends Model
         'delivery_date',
         'delivery_time',
         'received_by',
+        'receiver_signature',
         'delivery_note',
         'courier_id',
         'promo_code',

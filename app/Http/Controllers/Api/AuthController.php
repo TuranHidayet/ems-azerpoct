@@ -16,6 +16,7 @@ use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Str;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
+use App\Helpers\SmsHelper;
 
 class AuthController extends Controller
 {
@@ -62,58 +63,63 @@ class AuthController extends Controller
         ], 201);
     }
 
-    public function registerWithPhone(Request $request)
-    {
-        $request->validate([
-            'phone' => 'required|string|max:20',
-            'name' => 'required|string|max:255',
-        ], [
-            'phone.required' => 'Telefon nömrəsi boş ola bilməz',
-            'phone.unique' => 'Bu telefon nömrəsi artıq istifadə olunub',
-            'name.required' => 'Ad boş buraxıla bilməz',
-        ]);
+//    public function registerWithPhone(Request $request)
+//    {
+//        $request->validate([
+//            'phone' => 'required|string|max:20',
+//            'name' => 'required|string|max:255',
+//        ], [
+//            'phone.required' => 'Telefon nömrəsi boş ola bilməz',
+//            'phone.unique' => 'Bu telefon nömrəsi artıq istifadə olunub',
+//            'name.required' => 'Ad boş buraxıla bilməz',
+//        ]);
+//
+//        $randomPassword = Hash::make(Str::random(12));
+//
+//        $user = User::create([
+//            'phone' => $request->phone,
+//            'name' => $request->name,
+//            'password' => $randomPassword,
+//            'email' => null,
+//            'voen' => $request->voen ?? null,
+//        ]);
+//
+//        if ($request->role_id) {
+//            $user->update(['role_id' => $request->role_id]);
+//        }
+//
+//        Profile::create([
+//            'user_id' => $user->id,
+//            'data' => json_encode([]),
+//        ]);
+//
+//        $perPageOptions = [15, 20, 50];
+//        foreach ($perPageOptions as $perPage) {
+//            Cache::forget("users_perPage_{$perPage}");
+//        }
+//
+//        $otpCode = rand(100000, 999999);
+//        $expiresAt = Carbon::now()->addMinutes(5);
+//
+//        $user->otps()->create([
+//            'otp_code' => $otpCode,
+//            'expires_at' => $expiresAt
+//        ]);
+//
+//        SmsHelper::sendSmsOtp($user->phone, "Sizin OTP kodunuz: $otpCode");
+//
+//        Log::info("OTP göndərildi", ['phone' => $user->phone, 'otp' => $otpCode]);
+//
+//        return response()->json([
+//            'status' => 'success',
+//            'message' => 'OTP göndərildi, telefon təsdiqləməsini tamamlayın.',
+//            'data'   => [
+//                'user_id' => $user->id,
+//                'phone'   => $user->phone
+//            ]
+//        ]);
+//    }
 
-        $randomPassword = Hash::make(Str::random(12));
-
-        $user = User::create([
-            'phone' => $request->phone,
-            'name' => $request->name,
-            'password' => $randomPassword,
-            'email' => null,
-            'voen' => $request->voen ?? null,
-        ]);
-
-        if ($request->role_id) {
-            $user->update(['role_id' => $request->role_id]);
-        }
-
-        Profile::create([
-            'user_id' => $user->id,
-            'data' => json_encode([]),
-        ]);
-
-        $perPageOptions = [15, 20, 50];
-        foreach ($perPageOptions as $perPage) {
-            Cache::forget("users_perPage_{$perPage}");
-        }
-
-        $otpCode = rand(100000, 999999);
-        $expiresAt = Carbon::now()->addMinutes(5);
-
-        $user->otps()->create([
-            'otp_code' => $otpCode,
-            'expires_at' => $expiresAt
-        ]);
-
-        Log::info("OTP göndərildi", ['phone' => $user->phone, 'otp' => $otpCode]);
-
-        return response()->json([
-            'status' => 'success',
-            'message' => 'OTP göndərildi, telefon təsdiqləməsini tamamlayın.',
-        ]);
-    }
-
-    // Login
     public function login(LoginUserRequest $request)
     {
         $credentials = $request->validated();
@@ -161,7 +167,6 @@ class AuthController extends Controller
         ]);
     }
 
-    // Logout
     public function logout()
     {
         $user = Auth::user();
@@ -175,45 +180,134 @@ class AuthController extends Controller
         ]);
     }
 
-    // OTP göndərmək
     public function sendOtp(Request $request)
     {
         $request->validate([
             'phone' => 'required|string|max:20',
+            'name' => 'nullable|string|max:255', // İlk dəfə register üçün
         ]);
 
-        $user = User::firstOrCreate(
-            ['phone' => $request->phone],
-            ['name' => 'User']
-        );
+        // İstifadəçini tap və ya yarat (Auto-register)
+        $isNewUser = false;
+        $user = User::where('phone', $request->phone)->first();
 
-        $otpCode = rand(100000, 999999);
-        $expiresAt = Carbon::now()->addMinutes(5);
+        if (!$user) {
+            $user = User::create([
+                'phone' => $request->phone,
+                'name' => $request->name ?? 'User',
+                'password' => Hash::make(Str::random(12)),
+            ]);
 
-        UserOtp::create([
-            'user_id' => $user->id,
-            'otp_code' => $otpCode,
-            'expires_at' => $expiresAt,
+            Profile::create([
+                'user_id' => $user->id,
+                'data' => json_encode([]),
+            ]);
+
+            $isNewUser = true;
+            Log::info("Yeni istifadəçi yaradıldı", ['phone' => $user->phone]);
+        }
+
+        // 1. Blok müddətini yoxla
+        $blockedOtp = UserOtp::where('user_id', $user->id)
+            ->where('blocked_until', '>', Carbon::now())
+            ->first();
+
+        if ($blockedOtp) {
+            $remainingTime = Carbon::now()->diffInMinutes($blockedOtp->blocked_until);
+            return response()->json([
+                'status' => 'error',
+                'message' => "Çox sayda OTP göndərmə cəhdi. Yenidən cəhd etmək üçün gözləyin.",
+                'remaining_minutes' => $remainingTime
+            ], 429);
+        }
+
+        // 2. Mövcud aktiv OTP-ni tap
+        $otp = UserOtp::where('user_id', $user->id)
+            ->where('created_at', '>', Carbon::now()->subHour())
+            ->orderBy('created_at', 'desc')
+            ->first();
+
+        // 3. Əgər OTP mövcuddursa
+        if ($otp) {
+            // 3a. ƏVVƏLCƏ limit yoxlaması
+            if ($otp->attempts >= 5) {
+                $otp->update([
+                    'blocked_until' => Carbon::now()->addHour()
+                ]);
+
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'OTP göndərmə limiti keçilib. 1 saat sonra yenidən cəhd edin.',
+                    'remaining_minutes' => 60
+                ], 429);
+            }
+
+            // 3b. 30 saniyə throttle yoxlaması
+            if ($otp->updated_at) {
+                $secondsSinceLastSend = Carbon::parse($otp->updated_at)->diffInSeconds(Carbon::now());
+
+                if ($secondsSinceLastSend < 30) {
+                    $remainingSeconds = 30 - $secondsSinceLastSend;
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => "OTP göndərmə üçün gözləyin.",
+                        'remaining_seconds' => $remainingSeconds
+                    ], 429);
+                }
+            }
+
+            // 3c. Mövcud OTP-ni yenilə
+            $otpCode = rand(100000, 999999);
+            $otp->update([
+                'otp_code' => $otpCode,
+                'expires_at' => Carbon::now()->addMinutes(5),
+                'attempts' => $otp->attempts + 1,
+            ]);
+
+            $sendCount = $otp->attempts;
+        } else {
+            // 4. Yeni OTP yarat
+            $otpCode = rand(100000, 999999);
+            $otp = $user->otps()->create([
+                'otp_code' => $otpCode,
+                'expires_at' => Carbon::now()->addMinutes(5),
+                'attempts' => 1,
+                'blocked_until' => null,
+            ]);
+
+            $sendCount = 1;
+        }
+
+        // 5. SMS göndər
+        SmsHelper::sendSmsOtp($user->phone, "Sizin OTP kodunuz: $otp->otp_code");
+
+        Log::info("OTP göndərildi", [
+            'phone' => $user->phone,
+            'otp' => $otp->otp_code,
+            'send_count' => $sendCount,
+            'is_new_user' => $isNewUser
         ]);
-
-        Log::info("OTP göndərildi", ['phone' => $user->phone, 'otp' => $otpCode]);
 
         return response()->json([
             'status' => 'success',
-            'message' => 'OTP göndərildi',
+            'message' => $isNewUser ? 'Qeydiyyat başladı. OTP göndərildi.' : 'OTP göndərildi',
+            'data' => [
+                'user_id' => $user->id,
+                'phone' => $user->phone,
+                'is_new_user' => $isNewUser,
+                'remaining_attempts' => 5 - $sendCount
+            ]
         ]);
     }
 
-    // OTP təsdiqləmək və login
     public function verifyOtp(Request $request)
     {
         $request->validate([
             'phone' => 'required|string|max:20',
-            'otp_code' => 'required|string',
+            'otp_code' => 'required|string|size:6',
         ]);
 
         $user = User::where('phone', $request->phone)->first();
-
         if (!$user) {
             return response()->json([
                 'status' => 'error',
@@ -221,30 +315,50 @@ class AuthController extends Controller
             ], 404);
         }
 
+        // Ən son aktiv OTP-ni tap
         $otp = UserOtp::where('user_id', $user->id)
-            ->where('otp_code', $request->otp_code)
             ->where('expires_at', '>', Carbon::now())
             ->latest()
             ->first();
 
+        // OTP yoxdur və ya müddəti keçib
         if (!$otp) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'OTP səhvdir və ya müddəti keçib'
+                'message' => 'OTP müddəti keçib və ya mövcud deyil. Yeni OTP göndərin.'
             ], 400);
         }
 
-        $user->update([
-            'phone_verified_at' => Carbon::now(),
-        ]);
+        // OTP səhvdir
+        if ($otp->otp_code != $request->otp_code) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'OTP kodu səhvdir'
+            ], 400);
+        }
 
-        $otp->delete();
+        // OTP düzgündür - telefonu təsdiqlə
+        $wasVerified = !is_null($user->phone_verified_at);
 
+        if (!$wasVerified) {
+            $user->update(['phone_verified_at' => Carbon::now()]);
+        }
+
+        // Bütün köhnə OTP-ləri təmizlə
+        UserOtp::where('user_id', $user->id)->delete();
+
+        // Token yarat
         $token = $user->createToken('api-token')->plainTextToken;
+
+        Log::info("OTP təsdiqləndi", [
+            'phone' => $user->phone,
+            'user_id' => $user->id,
+            'was_verified' => $wasVerified
+        ]);
 
         return response()->json([
             'status' => 'success',
-            'message' => 'OTP təsdiqləndi, login uğurlu oldu',
+            'message' => $wasVerified ? 'Login uğurlu oldu' : 'Qeydiyyat tamamlandı və login edildi',
             'data' => [
                 'user' => $user,
                 'profile' => $user->profile,

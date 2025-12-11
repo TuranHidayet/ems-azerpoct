@@ -531,6 +531,15 @@ class OrderController extends Controller
             'courier_id'       => 'nullable|exists:users,id',
         ]);
 
+        if (auth()->user()->role === 'courier') {
+
+            unset($validated['courier_id']);
+
+            unset($validated['status_id']);
+
+            unset($validated['sms_notification']);
+        }
+
         if (!empty($validated['invoice_number'])) {
             $barcode = $validated['invoice_number'];
 
@@ -545,14 +554,14 @@ class OrderController extends Controller
                 if ($companyInvoice->used_order_id && $companyInvoice->used_order_id != $order->id) {
                     return response()->json([
                         'status'  => false,
-                        'message' => 'Bu barcode artıq başqa orderdə istifadə olunub (CompanyInvoice).',
+                        'message' => 'Bu barcode artıq istifadə olunub (CompanyInvoice).',
                     ], 422);
                 }
 
                 $companyInvoice->update([
                     'status'        => true,
                     'used_order_id' => $order->id,
-                    'used_at'       => Carbon::now(),
+                    'used_at'       => now(),
                 ]);
 
             } else {
@@ -568,14 +577,14 @@ class OrderController extends Controller
                 if ($invoiceNumber->used_order_id && $invoiceNumber->used_order_id != $order->id) {
                     return response()->json([
                         'status'  => false,
-                        'message' => 'Bu invoice artıq başqa orderdə istifadə olunub (InvoiceNumber).',
+                        'message' => 'Bu invoice artıq başqa orderdə istifadə olunub.',
                     ], 422);
                 }
 
                 $invoiceNumber->update([
                     'status'        => true,
                     'used_order_id' => $order->id,
-                    'used_at'       => Carbon::now(),
+                    'used_at'       => now(),
                 ]);
             }
         }
@@ -609,7 +618,7 @@ class OrderController extends Controller
 
         return response()->json([
             'status'  => true,
-            'message' => 'Sifariş yola salındı, kuryer təyin edildi və invoice qeyd olundu.',
+            'message' => 'Sifariş məlumatları yeniləndi.',
             'data'    => $order->fresh()->load([
                 'courier:id,name',
                 'status.translations',
@@ -632,6 +641,22 @@ class OrderController extends Controller
         }
 
         $validated = $request->validated();
+
+        if ($request->filled('receiver_signature')) {
+            $imageData = preg_replace('/^data:image\/\w+;base64,/', '', $request->receiver_signature);
+            $imageData = str_replace(' ', '+', $imageData);
+            $imageName = 'signature_' . time() . '_' . uniqid() . '.png';
+
+            Storage::disk('public')->put('uploads/orders/signatures/' . $imageName, base64_decode($imageData));
+
+            // Köhnə varsa sil
+            if ($order->receiver_signature && Storage::disk('public')->exists($order->receiver_signature)) {
+                Storage::disk('public')->delete($order->receiver_signature);
+            }
+
+            // Tam URL olaraq saxlayırıq ki, frontend-də null gəlməsin
+            $validated['receiver_signature'] = asset('storage/uploads/orders/signatures/' . $imageName);
+        }
 
         if ($order->status && $order->status->key === 'delivered') {
             $validated['delivered_at'] = now();

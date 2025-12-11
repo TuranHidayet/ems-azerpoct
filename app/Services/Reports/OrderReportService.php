@@ -7,44 +7,44 @@ use Illuminate\Support\Facades\Log;
 
 class OrderReportService
 {
-    public function getOrderStatistics()
+    public function getOrderStatistics($filter = null)
     {
-        Log::info('Order report request');
+        Log::info("Order report with filter: {$filter}");
 
-        $totalOrders = Order::count();
+        [$start, $end] = $this->getDateRange($filter);
 
-        $completedOnTime = Order::whereHas('status', function ($q) {
-            $q->where('key', 'delivered');
-        })
+        $orders = Order::query();
+
+        if ($start && $end) {
+            $orders->whereBetween('created_at', [$start, $end]);
+        }
+
+        $totalOrders = (clone $orders)->count();
+
+        $completedOnTime = (clone $orders)
+            ->whereHas('status', fn($q) => $q->where('key', 'delivered'))
             ->whereRaw("STR_TO_DATE(CONCAT(delivery_date, ' ', delivery_time), '%Y-%m-%d %H:%i:%s') <= expected_delivery_time")
             ->count();
 
-        $delayed = Order::whereHas('status', function ($q) {
-            $q->where('key', 'delivered');
-        })
+        $delayed = (clone $orders)
+            ->whereHas('status', fn($q) => $q->where('key', 'delivered'))
             ->whereRaw("STR_TO_DATE(CONCAT(delivery_date, ' ', delivery_time), '%Y-%m-%d %H:%i:%s') > expected_delivery_time")
             ->where('is_deleted', 0)
             ->count();
 
-        $cancelled = Order::whereHas('status', function ($q) {
-            $q->where('key', 'cancelled');
-        })
+        $cancelled = (clone $orders)
+            ->whereHas('status', fn($q) => $q->where('key', 'cancelled'))
             ->count();
 
-        $active = Order::whereHas('status', function ($q) {
-            $q->whereIn('key', ['accepted', 'assigned', 'in_delivery']);
-        })
+        $active = (clone $orders)
+            ->whereHas('status', fn($q) =>
+            $q->whereIn('key', ['accepted', 'assigned', 'in_delivery'])
+            )
             ->count();
-
-        Log::info("Order status report", [
-            'total' => $totalOrders,
-            'completedOnTime' => $completedOnTime,
-            'delayed' => $delayed,
-            'cancelled' => $cancelled,
-            'active' => $active
-        ]);
 
         return [
+            'filter' => $filter,
+            'date_range' => [$start, $end],
             'totalOrders' => $totalOrders,
             'completedOnTime' => $completedOnTime,
             'delayed' => $delayed,
@@ -53,16 +53,42 @@ class OrderReportService
         ];
     }
 
-    public function paymentMethodStatistics()
+    private function getDateRange($filter)
     {
-        $totalOrders = Order::where('is_deleted', 0)->count();
+        $now = now();
 
-        $methods = Order::with('paymentMethod')->get()
-            ->groupBy(fn($order) => $order->paymentMethod->name ?? 'Unknown');
+        return match ($filter) {
+            'today'     => [$now->copy()->startOfDay(), $now->copy()->endOfDay()],
+            'yesterday' => [$now->copy()->subDay()->startOfDay(), $now->copy()->subDay()->endOfDay()],
+            'week'      => [$now->copy()->subWeek()->startOfDay(), $now->copy()->endOfDay()],
+            'month'     => [$now->copy()->subMonth()->startOfDay(), $now->copy()->endOfDay()],
+            '3months'   => [$now->copy()->subMonths(3)->startOfDay(), $now->copy()->endOfDay()],
+            '6months'   => [$now->copy()->subMonths(6)->startOfDay(), $now->copy()->endOfDay()],
+            'year'      => [$now->copy()->subYear()->startOfDay(), $now->copy()->endOfDay()],
+            default     => [null, null],
+        };
+    }
+
+    public function paymentMethodStatistics($filter = null)
+    {
+        [$start, $end] = $this->getDateRange($filter);
+
+        $orders = Order::where('is_deleted', 0);
+
+        if ($start && $end) {
+            $orders->whereBetween('created_at', [$start, $end]);
+        }
+
+        $orderList = $orders->with('paymentMethod')->get();
+
+        $totalOrders = $orderList->count();
+
+        $grouped = $orderList
+            ->groupBy(fn($o) => $o->paymentMethod->name ?? 'Unknown');
 
         $data = [];
-        foreach ($methods as $name => $orders) {
-            $count = count($orders);
+        foreach ($grouped as $name => $items) {
+            $count = $items->count();
             $data[$name] = [
                 'count' => $count,
                 'percentage' => $totalOrders > 0 ? round(($count / $totalOrders) * 100, 2) : 0
@@ -70,9 +96,9 @@ class OrderReportService
         }
 
         return [
+            'filter' => $filter,
             'total_orders' => $totalOrders,
-            'methods' => $data
+            'methods' => $data,
         ];
     }
-
 }
