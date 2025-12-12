@@ -45,7 +45,6 @@ class PaymentController extends Controller
             'meta' => $orderData
         ]);
 
-        // Bank redirect
         return redirect()->away($this->kapital->getRedirectUrl($orderData));
     }
 
@@ -64,13 +63,13 @@ class PaymentController extends Controller
 
         if (($data['STATUS'] ?? '') === 'FullyPaid') {
             $payment->update([
-                'payment_status_id' => 2, // Paid
+                'payment_status_id' => 2,
                 'paid_at' => now(),
                 'meta' => $data
             ]);
         } else {
             $payment->update([
-                'payment_status_id' => 3, // Failed
+                'payment_status_id' => 3,
                 'meta' => $data
             ]);
         }

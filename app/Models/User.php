@@ -193,6 +193,11 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(ApiKey::class);
     }
 
+    public function bankAccount()
+    {
+        return $this->hasOne(UserBankAccount::class, 'user_id');
+    }
+
 }
 
 

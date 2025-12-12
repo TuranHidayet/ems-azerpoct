@@ -51,6 +51,10 @@ class OrderController extends Controller
 
             $paginator = (new OrderFilterService())->filter($filters);
 
+            $paginator->load([
+                'courier.courierDetail'
+            ]);
+
             $paginator->setCollection(
                 $paginator->getCollection()
                     ->filter(fn($order) => $order->is_deleted == 0)
@@ -58,6 +62,8 @@ class OrderController extends Controller
                         $delivered = $order->status?->key === 'delivered';
 
                         $order['rating'] = $delivered ? $order->rating?->rating : null;
+
+                        $order['courier_phone'] = $order->courier?->courierDetail?->phone;
 
                         return $order;
                     })
@@ -122,6 +128,8 @@ class OrderController extends Controller
             'paymentMethod.translations',
             'packageType.translations',
             'rating',
+            'courier',
+            'courier.courierDetail',
         ])->find($id);
 
         if (!$order) {
@@ -149,6 +157,7 @@ class OrderController extends Controller
         Log::info("Sifariş göstərildi: #{$id}");
 
         $orderData = $order->toArray();
+
         if ($order->status?->key === 'delivered') {
             $orderData['rating'] = $order->rating?->rating;
         } else {
@@ -649,12 +658,10 @@ class OrderController extends Controller
 
             Storage::disk('public')->put('uploads/orders/signatures/' . $imageName, base64_decode($imageData));
 
-            // Köhnə varsa sil
             if ($order->receiver_signature && Storage::disk('public')->exists($order->receiver_signature)) {
                 Storage::disk('public')->delete($order->receiver_signature);
             }
 
-            // Tam URL olaraq saxlayırıq ki, frontend-də null gəlməsin
             $validated['receiver_signature'] = asset('storage/uploads/orders/signatures/' . $imageName);
         }
 
