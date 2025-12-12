@@ -13,7 +13,6 @@ class UserBankAccount extends Model
         'user_id',
         'currency',
         'bank_name',
-        'bank_name',
         'bank_email',
         'bank_phone',
         'bank_address',
@@ -24,7 +23,25 @@ class UserBankAccount extends Model
         'beneficiary_name',
         'beneficiary_account',
         'beneficiary_voen',
+        'files',
     ];
+
+    protected $casts = [
+        'files' => 'array',
+    ];
+
+    protected $appends = ['file_urls'];
+
+    public function getFileUrlsAttribute()
+    {
+        if (!$this->files || !is_array($this->files)) {
+            return [];
+        }
+
+        return array_map(function($file) {
+            return url('storage/' . $file);
+        }, $this->files);
+    }
 
     public function user()
     {

@@ -60,6 +60,7 @@ class Order extends Model
         'delivery_date',
         'delivery_time',
         'received_by',
+        'receiver_signature',
         'delivery_note',
         'courier_id',
         'promo_code',
@@ -149,5 +150,10 @@ class Order extends Model
     public function getDisplayNameAttribute()
     {
         return $this->company_name ?? $this->sender_name;
+    }
+
+    public function rating()
+    {
+        return $this->hasOne(Rating::class, 'order_id');
     }
 }

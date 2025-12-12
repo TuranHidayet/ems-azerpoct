@@ -4,37 +4,38 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
-use App\Models\ApiKey;
+use Illuminate\Support\Facades\DB;
 
 class ApiKeyMiddleware
 {
     public function handle(Request $request, Closure $next)
     {
-        $header = $request->header('Authorization');
+        $apiKey = $request->header('Authorization');
 
-        if ($header && strpos($header, 'ApiKey ') === 0) {
-            $header = substr($header, 7);
+        if (strpos($apiKey, 'Bearer ') === 0) {
+            $apiKey = substr($apiKey, 7);
         }
 
-        if (!$header) {
+        if (!$apiKey) {
             return response()->json([
-                'status' => false,
-                'message' => 'API key tapılmadı'
+                'status' => 'error',
+                'message' => 'API Key tələb olunur'
             ], 401);
         }
 
-        $apiKeyRecord = ApiKey::with('user')->where('api_key', $header)->first();
+        $key = DB::table('api_keys')
+            ->where('api_key', $apiKey)
+            ->first();
 
-        if (!$apiKeyRecord) {
+        if (!$key) {
             return response()->json([
-                'status' => false,
-                'message' => 'Yanlış API key'
+                'status' => 'error',
+                'message' => 'Yanlış və ya deaktiv API Key'
             ], 401);
         }
 
-        $request->merge(['auth_user' => $apiKeyRecord->user]);
+        $request->merge(['api_user_id' => $key->user_id]);
 
         return $next($request);
     }
 }
-

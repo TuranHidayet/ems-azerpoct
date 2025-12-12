@@ -93,7 +93,6 @@ class UserController extends Controller
         return $query->get();
     }
 
-
     public function store(Request $request)
     {
         $validated = $request->validate([

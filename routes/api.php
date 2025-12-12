@@ -57,7 +57,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('logout', [AuthController::class, 'logout']);
 
-    Route::post('/auth/payments/initiate', [PaymentController::class, 'create']);
+    Route::post('/payments/initiate', [PaymentController::class, 'create']);
+    Route::post('/payment/callback', [PaymentController::class, 'callback']);
+    Route::get('/payment/success', [PaymentController::class, 'success']);
 
     // Email verification
     Route::prefix('email')->name('verification.')->group(function () {
@@ -109,6 +111,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('{id}/assign-role', [UserController::class, 'assignRole']);
         Route::get('{id}/invoices', [UserController::class, 'invoices']);
         Route::post('{id}/restore', [UserController::class, 'restore']);
+
+        Route::get('/corporate/{id}', [CorporateRegisterController::class, 'show']);
+        Route::get('/corporate/{id}/edit', [CorporateRegisterController::class, 'edit']);
+        Route::post('/corporate/{id}', [CorporateRegisterController::class, 'update']);
+        Route::delete('/corporate/{id}', [CorporateRegisterController::class, 'destroy']);
     });
 
     Route::get('/corporate-users/search', [UserController::class, 'searchCorporate']);
@@ -213,13 +220,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/orders/{order}/chat', [ChatMessageController::class, 'store']);
 });
 
-Route::post('/payments/callback', [PaymentController::class, 'callback']);
-Route::get('/payments/success', [PaymentController::class, 'success']);
 
 Route::middleware(['apiKey'])->post('/create-api-key', [UserController::class, 'createApiKey']);
 
-Route::middleware('api.key')->prefix('external')->group(function () {
+Route::middleware('api_key')->prefix('external')->group(function () {
+    Route::get('/orders', [OrderController::class, 'index']);
     Route::post('/orders', [OrderController::class, 'store']);
     Route::get('/orders/{id}', [OrderController::class, 'show']);
-    Route::get('/orders', [OrderController::class, 'index']);
+    Route::put('/orders/{id}', [OrderController::class, 'update']);
+    Route::delete('/orders/{id}', [OrderController::class, 'destroy']);
 });

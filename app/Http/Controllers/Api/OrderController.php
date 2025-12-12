@@ -28,7 +28,6 @@ use App\Models\InvoiceNumber;
 
 class OrderController extends Controller
 {
-
     public function index(Request $request)
     {
         $perPage = $request->get('per_page', 15);
@@ -36,23 +35,49 @@ class OrderController extends Controller
         $filters = $request->all();
 
         $userId = auth()->id();
+
+        $isApiRequest = $request->has('api_user_id');
+        if ($isApiRequest) {
+            $apiUserId = $request->api_user_id;
+            $filters['api_user_filter'] = $apiUserId;
+        }
+
         $cacheKey = "orders_user_{$userId}_perPage_{$perPage}_page_{$page}_filters_" . md5(json_encode($filters));
 
         CacheService::trackKey('orders', $cacheKey);
 
-        $ordersArray = Cache::remember($cacheKey, 60, function () use ($filters, $perPage) {
-
+        $ordersArray = Cache::remember($cacheKey, 60, function () use ($filters, $perPage, $isApiRequest) {
             $filters['per_page'] = $perPage;
 
             $paginator = (new OrderFilterService())->filter($filters);
 
+            $paginator->load([
+                'courier.courierDetail'
+            ]);
+
             $paginator->setCollection(
                 $paginator->getCollection()
                     ->filter(fn($order) => $order->is_deleted == 0)
+                    ->map(function ($order) {
+                        $delivered = $order->status?->key === 'delivered';
+
+                        $order['rating'] = $delivered ? $order->rating?->rating : null;
+
+                        $order['courier_phone'] = $order->courier?->courierDetail?->phone;
+
+                        return $order;
+                    })
             );
 
             return $paginator->toArray();
         });
+
+        if ($isApiRequest && isset($filters['api_user_filter'])) {
+            $ordersArray['data'] = array_filter($ordersArray['data'], function ($order) use ($filters) {
+                return $order['user_id'] == $filters['api_user_filter'];
+            });
+            $ordersArray['data'] = array_values($ordersArray['data']);
+        }
 
         foreach ($ordersArray['data'] as &$order) {
             $order['created_at'] = \Carbon\Carbon::parse($order['created_at'])->format('d.m.Y H:i');
@@ -93,7 +118,7 @@ class OrderController extends Controller
         ]);
     }
 
-    public function show($id)
+    public function show($id, Request $request)
     {
         $order = Order::with([
             'status',
@@ -102,6 +127,9 @@ class OrderController extends Controller
             'deliveryType.translations',
             'paymentMethod.translations',
             'packageType.translations',
+            'rating',
+            'courier',
+            'courier.courierDetail',
         ])->find($id);
 
         if (!$order) {
@@ -113,18 +141,39 @@ class OrderController extends Controller
             ], 404);
         }
 
+        if ($request->has('api_user_id')) {
+            $apiUserId = $request->api_user_id;
+
+            if ($order->user_id != $apiUserId) {
+                Log::warning("İcazəsiz sifariş baxışı cəhdi (API): User #{$apiUserId} → Order #{$id}");
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Bu sifarişə baxmaq icazəniz yoxdur',
+                    'data' => null
+                ], 403);
+            }
+        }
+
         Log::info("Sifariş göstərildi: #{$id}");
+
+        $orderData = $order->toArray();
+
+        if ($order->status?->key === 'delivered') {
+            $orderData['rating'] = $order->rating?->rating;
+        } else {
+            $orderData['rating'] = null;
+        }
 
         return response()->json([
             'status' => true,
             'message' => 'Sifariş məlumatları',
-            'data' => $order
+            'data' => $orderData
         ]);
     }
 
     public function store(StoreOrderRequest $request)
     {
-        $lockKey = 'order_create_' . auth()->id();
+        $lockKey = 'order_create_' . (auth()->id() ?? 'guest');
         $lock = Cache::lock($lockKey, 10);
 
         if (!$lock->get()) {
@@ -149,7 +198,39 @@ class OrderController extends Controller
                 ], 422);
             }
 
-            if ($request->filled('user_code')) {
+            if ($request->has('api_user_id')) {
+                $apiUserId = $request->api_user_id;
+                $apiUser = User::find($apiUserId);
+
+                if (!$apiUser) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'API key ilə əlaqəli istifadəçi tapılmadı.'
+                    ], 401);
+                }
+
+                if ($hasEmail && $data['sender_email'] !== $apiUser->email) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'API key ilə yalnız öz emailinizə sifariş yarada bilərsiniz.'
+                    ], 403);
+                }
+
+                $data = array_merge($data, [
+                    'sender_name' => $apiUser->name,
+                    'sender_phone' => $apiUser->phone,
+                    'sender_email' => $apiUser->email,
+                    'sender_address' => $apiUser->address ?? $data['sender_address'],
+                    'sender_building' => $apiUser->building ?? $data['sender_building'],
+                    'sender_floor' => $apiUser->floor ?? $data['sender_floor'],
+                    'sender_apartment' => $apiUser->apartment ?? $data['sender_apartment'],
+                    'company_name' => $apiUser->type === 'corporate' ? $apiUser->name : ($data['company_name'] ?? null),
+                    'user_id' => $apiUser->id,
+                ]);
+
+                $user = $apiUser;
+
+            } elseif ($request->filled('user_code')) {
                 $user = User::where('user_code', $request->user_code)->firstOrFail();
                 $data = array_merge($data, [
                     'sender_name' => $user->name,
@@ -203,19 +284,31 @@ class OrderController extends Controller
                 request()->routeIs('admin.*') => 'dashboard',
                     $request->isFromExcel ?? false => 'excel',
                     $request->isFromApi ?? false => 'api',
+                $request->has('api_user_id') => 'api',
                 default => 'mobile_app',
             };
             $data['source_id'] = OrderSource::where('name', $sourceName)->value('id');
-            $data['created_by'] = auth()->id();
+            $data['created_by'] = auth()->id() ?? $request->api_user_id ?? null;
 
             if (!$request->filled('distance_km')) {
-                return response()->json([
-                    'status' => false,
-                    'message' => 'distance_km göndərilməyib.'
-                ], 422);
-            }
+                $distanceKm = \App\Services\DistanceService::calculateDistance(
+                    $request->sender_lat,
+                    $request->sender_lng,
+                    $request->receiver_lat,
+                    $request->receiver_lng
+                );
 
-            $data['distance_km'] = $request->distance_km;
+                if (!$distanceKm) {
+                    return response()->json([
+                        'status' => false,
+                        'message' => 'Məsafə hesablana bilmədi. Xahiş olunur koordinatları yoxlayın.'
+                    ], 422);
+                }
+
+                $data['distance_km'] = $distanceKm;
+            } else {
+                $data['distance_km'] = $request->distance_km;
+            }
 
             $order = Order::create($data);
 
@@ -223,10 +316,17 @@ class OrderController extends Controller
                 $order->extraServices()->sync($request->extra_services);
             }
 
+            $order = Order::with(['deliveryType', 'packageType', 'extraServices'])->find($order->id);
+
             $priceData = app(TariffController::class)->calculatePriceInternal($order);
 
+            $basePrice = $priceData['price'];
+            $extraServicesPrice = $order->extraServices->sum('price');
+            $totalPrice = $basePrice + $extraServicesPrice;
+
             $order->update([
-                'price' => $priceData['price'],
+                'price' => $totalPrice,
+                'zone_id' => $priceData['zone_id'] ?? null,
                 'zone_name' => $priceData['zone_name'] ?? null
             ]);
 
@@ -252,7 +352,7 @@ class OrderController extends Controller
 
     public function update(UpdateOrderRequest $request, $id)
     {
-        $order = Order::find($id);
+        $order = Order::with(['status', 'extraServices'])->find($id);
 
         if (!$order) {
             Log::warning("Sifariş tapılmadı (update): #{$id}");
@@ -263,6 +363,27 @@ class OrderController extends Controller
             ], 404);
         }
 
+        if ($request->has('api_user_id')) {
+            $apiUserId = $request->api_user_id;
+
+            if ($order->user_id != $apiUserId) {
+                Log::warning("İcazəsiz sifariş update cəhdi (API): User #{$apiUserId} → Order #{$id}");
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Bu sifarişi yeniləmək icazəniz yoxdur',
+                    'data' => null
+                ], 403);
+            }
+        }
+
+        $blockedStatuses = ['assigned', 'picked_up', 'in_transit', 'delivered'];
+        if ($order->status && in_array($order->status->key, $blockedStatuses)) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Sifariş "' . $order->status->key . '" statusundadır, dəyişiklik etmək mümkün deyil.'
+            ], 403);
+        }
+
         $data = $request->validated();
 
         $addressFields = [
@@ -271,10 +392,12 @@ class OrderController extends Controller
         ];
 
         $addressChanged = false;
+        $priceAffectingFieldsChanged = false;
 
         foreach ($addressFields as $field) {
             if ($request->filled($field) && $request->$field != $order->$field) {
                 $addressChanged = true;
+                $priceAffectingFieldsChanged = true;
                 break;
             }
         }
@@ -296,13 +419,55 @@ class OrderController extends Controller
 
         if ($request->filled('distance_km')) {
             $data['distance_km'] = $request->distance_km;
+            $priceAffectingFieldsChanged = true;
+        }
+
+        if ($request->filled('delivery_type_id') && $request->delivery_type_id != $order->delivery_type_id) {
+            $priceAffectingFieldsChanged = true;
+        }
+        if ($request->filled('package_type_id') && $request->package_type_id != $order->package_type_id) {
+            $priceAffectingFieldsChanged = true;
+        }
+        if ($request->filled('weight') && $request->weight != $order->weight) {
+            $priceAffectingFieldsChanged = true;
         }
 
         if ($request->has('extra_services')) {
+            $oldExtraServices = $order->extraServices->pluck('id')->sort()->values()->toArray();
+            $newExtraServices = collect($request->extra_services)->sort()->values()->toArray();
+
+            if ($oldExtraServices != $newExtraServices) {
+                $priceAffectingFieldsChanged = true;
+            }
+
             $order->extraServices()->sync($request->extra_services);
         }
 
         $order->update($data);
+
+        if ($priceAffectingFieldsChanged) {
+            $order = Order::with(['deliveryType', 'packageType', 'extraServices'])->find($order->id);
+
+            $priceData = app(TariffController::class)->calculatePriceInternal($order);
+
+            $basePrice = $priceData['price'];
+            $extraServicesPrice = $order->extraServices->sum('price');
+            $totalPrice = $basePrice + $extraServicesPrice;
+
+            $order->update([
+                'price' => $totalPrice,
+                'zone_id' => $priceData['zone_id'] ?? null,
+                'zone_name' => $priceData['zone_name'] ?? null
+            ]);
+
+            Log::info("Sifariş price yeniləndi: #{$order->id}", [
+                'base_price' => $basePrice,
+                'extra_services_price' => $extraServicesPrice,
+                'total_price' => $totalPrice,
+                'zone_id' => $priceData['zone_id'],
+                'zone_name' => $priceData['zone_name']
+            ]);
+        }
 
         CacheService::clearByPrefix('orders');
 
@@ -346,7 +511,7 @@ class OrderController extends Controller
         $oldStatus = $order->status?->key;
 
         $order->courier_id = $courier->id;
-        $order->status_id = OrderStatus::where('key', 'assigned')->value('id'); // 🚀 status dəyişir
+        $order->status_id = OrderStatus::where('key', 'assigned')->value('id');
         $order->save();
 
         if ($oldStatus !== $order->status?->key) {
@@ -375,6 +540,15 @@ class OrderController extends Controller
             'courier_id'       => 'nullable|exists:users,id',
         ]);
 
+        if (auth()->user()->role === 'courier') {
+
+            unset($validated['courier_id']);
+
+            unset($validated['status_id']);
+
+            unset($validated['sms_notification']);
+        }
+
         if (!empty($validated['invoice_number'])) {
             $barcode = $validated['invoice_number'];
 
@@ -389,14 +563,14 @@ class OrderController extends Controller
                 if ($companyInvoice->used_order_id && $companyInvoice->used_order_id != $order->id) {
                     return response()->json([
                         'status'  => false,
-                        'message' => 'Bu barcode artıq başqa orderdə istifadə olunub (CompanyInvoice).',
+                        'message' => 'Bu barcode artıq istifadə olunub (CompanyInvoice).',
                     ], 422);
                 }
 
                 $companyInvoice->update([
                     'status'        => true,
                     'used_order_id' => $order->id,
-                    'used_at'       => Carbon::now(),
+                    'used_at'       => now(),
                 ]);
 
             } else {
@@ -412,14 +586,14 @@ class OrderController extends Controller
                 if ($invoiceNumber->used_order_id && $invoiceNumber->used_order_id != $order->id) {
                     return response()->json([
                         'status'  => false,
-                        'message' => 'Bu invoice artıq başqa orderdə istifadə olunub (InvoiceNumber).',
+                        'message' => 'Bu invoice artıq başqa orderdə istifadə olunub.',
                     ], 422);
                 }
 
                 $invoiceNumber->update([
                     'status'        => true,
                     'used_order_id' => $order->id,
-                    'used_at'       => Carbon::now(),
+                    'used_at'       => now(),
                 ]);
             }
         }
@@ -453,7 +627,7 @@ class OrderController extends Controller
 
         return response()->json([
             'status'  => true,
-            'message' => 'Sifariş yola salındı, kuryer təyin edildi və invoice qeyd olundu.',
+            'message' => 'Sifariş məlumatları yeniləndi.',
             'data'    => $order->fresh()->load([
                 'courier:id,name',
                 'status.translations',
@@ -476,6 +650,20 @@ class OrderController extends Controller
         }
 
         $validated = $request->validated();
+
+        if ($request->filled('receiver_signature')) {
+            $imageData = preg_replace('/^data:image\/\w+;base64,/', '', $request->receiver_signature);
+            $imageData = str_replace(' ', '+', $imageData);
+            $imageName = 'signature_' . time() . '_' . uniqid() . '.png';
+
+            Storage::disk('public')->put('uploads/orders/signatures/' . $imageName, base64_decode($imageData));
+
+            if ($order->receiver_signature && Storage::disk('public')->exists($order->receiver_signature)) {
+                Storage::disk('public')->delete($order->receiver_signature);
+            }
+
+            $validated['receiver_signature'] = asset('storage/uploads/orders/signatures/' . $imageName);
+        }
 
         if ($order->status && $order->status->key === 'delivered') {
             $validated['delivered_at'] = now();
@@ -583,5 +771,4 @@ class OrderController extends Controller
             'data' => $order->fresh()
         ]);
     }
-
 }

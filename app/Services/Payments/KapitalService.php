@@ -77,6 +77,6 @@ class KapitalService
      */
     public function verifyCallback(array $data): bool
     {
-        return isset($data['STATUS']); // sadə yoxlama, bank signature göndərmirsə kifayətdir
+        return isset($data['STATUS']);
     }
 }
