@@ -29,6 +29,12 @@ class PaymentController extends Controller
 
         $order = Order::findOrFail($request->order_id);
 
+        if ($order->payments()->where('payment_status_id', 2)->exists()) {
+            return response()->json([
+                'message' => 'Order already paid'
+            ], 400);
+        }
+
         $payment = Payment::create([
             'order_id' => $order->id,
             'amount' => $order->price,
@@ -45,7 +51,10 @@ class PaymentController extends Controller
             'meta' => $orderData
         ]);
 
-        return redirect()->away($this->kapital->getRedirectUrl($orderData));
+        return response()->json([
+            'payment_url' => $this->kapital->getRedirectUrl($orderData),
+            'transaction_id' => $orderData['id'] ?? null
+        ]);
     }
 
     /**
@@ -56,25 +65,42 @@ class PaymentController extends Controller
         $data = $request->all();
 
         if (! $this->kapital->verifyCallback($data)) {
-            return response('Invalid callback', 400);
+            return response()->json(['message' => 'Invalid callback'], 400);
         }
 
         $payment = Payment::where('transaction_id', $data['ID'] ?? null)->firstOrFail();
 
-        if (($data['STATUS'] ?? '') === 'FullyPaid') {
+        // idempotent protection
+        if ($payment->payment_status_id == 2) {
+            return response()->json(['message' => 'Already processed']);
+        }
+
+        $status = $data['STATUS'] ?? null;
+
+        if ($status === 'Approved') {
             $payment->update([
                 'payment_status_id' => 2,
                 'paid_at' => now(),
-                'meta' => $data
+                'meta' => array_merge($payment->meta ?? [], ['callback' => $data])
             ]);
-        } else {
-            $payment->update([
-                'payment_status_id' => 3,
-                'meta' => $data
-            ]);
+
+            $payment->order->update(['status' => 'completed']);
+
+            return response()->json(['message' => 'Payment approved']);
         }
 
-        return response('OK', 200);
+        if (in_array($status, ['Refused', 'Declined', 'Canceled'])) {
+            $payment->update([
+                'payment_status_id' => 3,
+                'meta' => array_merge($payment->meta ?? [], ['callback' => $data])
+            ]);
+
+            $payment->order->update(['status' => 'canceled']);
+
+            return response()->json(['message' => 'Payment failed']);
+        }
+
+        return response()->json(['message' => 'Payment pending']);
     }
 
     /**
@@ -83,23 +109,40 @@ class PaymentController extends Controller
     public function success(Request $request)
     {
         $id = $request->query('ID');
-        $status = $request->query('STATUS');
 
         $payment = Payment::where('transaction_id', $id)->firstOrFail();
 
-        if ($status === 'FullyPaid') {
-            $payment->update([
-                'payment_status_id' => 2,
-                'paid_at' => now(),
-            ]);
-            return "Payment successful!";
-        }
+        return response()->json([
+            'transaction_id' => $id,
+            'status' => match ($payment->payment_status_id) {
+                2 => 'paid',
+                3 => 'failed',
+                default => 'pending',
+            },
+            'message' => match ($payment->payment_status_id) {
+                2 => 'Payment successful',
+                3 => 'Payment declined',
+                default => 'Payment is processing',
+            }
+        ]);
+    }
 
-        if ($status === 'Declined') {
-            $payment->update(['payment_status_id' => 3]);
-            return "Payment declined!";
-        }
 
-        return "Payment status: " . $status;
+    /**
+     * Payment status (frontend üçün)
+     */
+    public function status($transactionId)
+    {
+        $payment = Payment::where('transaction_id', $transactionId)->firstOrFail();
+
+        return response()->json([
+            'transaction_id' => $transactionId,
+            'payment_status_id' => $payment->payment_status_id,
+            'status' => match ($payment->payment_status_id) {
+                2 => 'paid',
+                3 => 'failed',
+                default => 'pending',
+            }
+        ]);
     }
 }

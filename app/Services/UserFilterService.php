@@ -21,7 +21,9 @@ class UserFilterService
                 $q->whereDoesntHave('role')
                     ->orWhereHas('role', function($q2) {
                         $q2->where('name', '!=', 'admin')
-                            ->where('name', '!=', 'dispatcher');
+                            ->where('name', '!=', 'dispatcher')
+                            ->where('name', '!=', 'courier')
+                            ->where('name', '!=', 'operator');
                     });
             });
 

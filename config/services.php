@@ -47,4 +47,11 @@ return [
     'google_maps' => [
         'key' => env('GOOGLE_MAPS_API_KEY'),
     ],
+
+    'sms' => [
+        'user' => env('SMS_USER'),
+        'password' => env('SMS_PASSWORD'),
+        'sender' => env('SMS_SENDER'),
+        'api_url' => env('SMS_API_URL'),
+    ],
 ];

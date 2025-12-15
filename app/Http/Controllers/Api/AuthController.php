@@ -184,10 +184,9 @@ class AuthController extends Controller
     {
         $request->validate([
             'phone' => 'required|string|max:20',
-            'name' => 'nullable|string|max:255', // İlk dəfə register üçün
+            'name' => 'nullable|string|max:255',
         ]);
 
-        // İstifadəçini tap və ya yarat (Auto-register)
         $isNewUser = false;
         $user = User::where('phone', $request->phone)->first();
 
@@ -207,7 +206,6 @@ class AuthController extends Controller
             Log::info("Yeni istifadəçi yaradıldı", ['phone' => $user->phone]);
         }
 
-        // 1. Blok müddətini yoxla
         $blockedOtp = UserOtp::where('user_id', $user->id)
             ->where('blocked_until', '>', Carbon::now())
             ->first();
@@ -221,15 +219,12 @@ class AuthController extends Controller
             ], 429);
         }
 
-        // 2. Mövcud aktiv OTP-ni tap
         $otp = UserOtp::where('user_id', $user->id)
             ->where('created_at', '>', Carbon::now()->subHour())
             ->orderBy('created_at', 'desc')
             ->first();
 
-        // 3. Əgər OTP mövcuddursa
         if ($otp) {
-            // 3a. ƏVVƏLCƏ limit yoxlaması
             if ($otp->attempts >= 5) {
                 $otp->update([
                     'blocked_until' => Carbon::now()->addHour()
@@ -242,7 +237,6 @@ class AuthController extends Controller
                 ], 429);
             }
 
-            // 3b. 30 saniyə throttle yoxlaması
             if ($otp->updated_at) {
                 $secondsSinceLastSend = Carbon::parse($otp->updated_at)->diffInSeconds(Carbon::now());
 
@@ -256,7 +250,6 @@ class AuthController extends Controller
                 }
             }
 
-            // 3c. Mövcud OTP-ni yenilə
             $otpCode = rand(100000, 999999);
             $otp->update([
                 'otp_code' => $otpCode,
@@ -278,7 +271,6 @@ class AuthController extends Controller
             $sendCount = 1;
         }
 
-        // 5. SMS göndər
         SmsHelper::sendSmsOtp($user->phone, "Sizin OTP kodunuz: $otp->otp_code");
 
         Log::info("OTP göndərildi", [
@@ -315,13 +307,11 @@ class AuthController extends Controller
             ], 404);
         }
 
-        // Ən son aktiv OTP-ni tap
         $otp = UserOtp::where('user_id', $user->id)
             ->where('expires_at', '>', Carbon::now())
             ->latest()
             ->first();
 
-        // OTP yoxdur və ya müddəti keçib
         if (!$otp) {
             return response()->json([
                 'status' => 'error',
@@ -329,7 +319,6 @@ class AuthController extends Controller
             ], 400);
         }
 
-        // OTP səhvdir
         if ($otp->otp_code != $request->otp_code) {
             return response()->json([
                 'status' => 'error',
@@ -337,17 +326,14 @@ class AuthController extends Controller
             ], 400);
         }
 
-        // OTP düzgündür - telefonu təsdiqlə
         $wasVerified = !is_null($user->phone_verified_at);
 
         if (!$wasVerified) {
             $user->update(['phone_verified_at' => Carbon::now()]);
         }
 
-        // Bütün köhnə OTP-ləri təmizlə
         UserOtp::where('user_id', $user->id)->delete();
 
-        // Token yarat
         $token = $user->createToken('api-token')->plainTextToken;
 
         Log::info("OTP təsdiqləndi", [

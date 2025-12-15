@@ -8,17 +8,15 @@ class SmsHelper
 {
     public static function sendSmsOtp($number, $text)
     {
-        $user = 'azpoctbeyannameapi';
-        $password = 'FGwHq0k1';
-        $sendername = 'AZERPOCT';
+        $smsConfig = config('services.sms');
 
         $client = new Client();
-        $response = $client->request('GET', 'http://api.msm.az/sendsms', [
+        $response = $client->request('GET', $smsConfig['api_url'], [
             'query' => [
-                'user' => $user,
-                'password' => $password,
+                'user' => $smsConfig['user'],
+                'password' => $smsConfig['password'],
                 'gsm' => $number,
-                'from' => $sendername,
+                'from' => $smsConfig['sender'],
                 'text' => $text,
             ]
         ]);

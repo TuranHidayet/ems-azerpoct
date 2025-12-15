@@ -13,6 +13,7 @@ use App\Models\ExtraService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Exports\FinancialInvoiceExport;
 use App\Models\User;
@@ -111,11 +112,18 @@ class FinancialInvoiceController extends Controller
                         'amount_with_vat'      => $amountWithVat,
                     ]);
 
-                    // Extra service-ləri əlavə et
                     $extraServices = DB::table('order_extra_service')
                         ->join('extra_services', 'order_extra_service.extra_service_id', '=', 'extra_services.id')
+                        ->join('extra_service_translations as est', function ($join) {
+                            $join->on('extra_services.id', '=', 'est.extra_service_id')
+                                ->where('est.locale', app()->getLocale()); // az, en və s.
+                        })
                         ->where('order_extra_service.order_id', $order->id)
-                        ->select('extra_services.*')
+                        ->select([
+                            'extra_services.id',
+                            'extra_services.price',
+                            'est.name'
+                        ])
                         ->get();
 
                     foreach ($extraServices as $extra) {
@@ -135,10 +143,8 @@ class FinancialInvoiceController extends Controller
                     }
                 }
 
-                // 🟢 Total-ları yenilə
                 $invoice->recalcTotals();
 
-                // 🟢 Lazım olan relation-ları yüklə
                 $invoices[] = $invoice->load([
                     'items.extraService',
                     'client:id,name,address,phone,voen,contract_number,contract_date'
@@ -298,7 +304,6 @@ class FinancialInvoiceController extends Controller
             }
         }
 
-        // --- PDF formatı ---
         if ($format === 'pdf') {
             $html = '
         <html lang="az">
@@ -354,10 +359,38 @@ class FinancialInvoiceController extends Controller
             );
         }
 
-        // --- Excel formatı ---
         if ($format === 'excel') {
             return Excel::download(new \App\Exports\FinancialInvoiceExport($invoice, $rows), $invoice->invoice_number . '.xlsx');
         }
+    }
+
+    public function savePdf(Request $request)
+    {
+        $invoice = FinancialInvoice::findOrFail($request->input('invoice_id'));
+
+        if ($request->hasFile('pdf_file')) {
+            $file = $request->file('pdf_file');
+
+            $filePath = 'financial_invoices/invoice_' . $invoice->id . '.pdf';
+            Storage::putFileAs('financial_invoices', $file, 'invoice_' . $invoice->id . '.pdf');
+
+            $invoice->update(['pdf_path' => $filePath]);
+
+            return response()->json(['status' => 'success', 'pdf_path' => $filePath]);
+        }
+
+        return response()->json(['status' => 'error', 'message' => 'PDF file not sent'], 400);
+    }
+
+
+    public function pdf(FinancialInvoice $invoice)
+    {
+        if ($invoice->client_id !== auth()->id()) abort(403);
+        if (!$invoice->pdf_path || !\Storage::exists($invoice->pdf_path)) abort(404);
+
+        return response()->file(storage_path('app/' . $invoice->pdf_path), [
+            'Content-Type' => 'application/pdf'
+        ]);
     }
 
     public function destroy(FinancialInvoice $financialInvoice)
