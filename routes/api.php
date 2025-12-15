@@ -60,6 +60,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/payments/initiate', [PaymentController::class, 'create']);
     Route::post('/payment/callback', [PaymentController::class, 'callback']);
     Route::get('/payment/success', [PaymentController::class, 'success']);
+    Route::get('/payments/status/{transactionId}', [PaymentController::class, 'status']);
+
 
     // Email verification
     Route::prefix('email')->name('verification.')->group(function () {
@@ -173,6 +175,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/{financialInvoice}/extra-cost', [FinancialInvoiceController::class, 'addExtraCost']);
         Route::delete('{financialInvoice}', [FinancialInvoiceController::class, 'destroy']);
         Route::get('{id}/export', [FinancialInvoiceController::class, 'export']);
+        Route::post('/save-pdf', [FinancialInvoiceController::class, 'savePdf']);
+        Route::get('{invoice}/pdf', [FinancialInvoiceController::class, 'pdf']);
     });
 
     // Vehicle

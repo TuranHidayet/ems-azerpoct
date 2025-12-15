@@ -12,6 +12,7 @@ use App\Models\OrderStatus;
 use App\Models\OrderSource;
 use App\Models\User;
 use App\Models\Zone;
+use App\Models\Role;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -35,7 +36,6 @@ class OrderController extends Controller
         $filters = $request->all();
 
         $userId = auth()->id();
-
         $isApiRequest = $request->has('api_user_id');
         if ($isApiRequest) {
             $apiUserId = $request->api_user_id;
@@ -43,44 +43,38 @@ class OrderController extends Controller
         }
 
         $cacheKey = "orders_user_{$userId}_perPage_{$perPage}_page_{$page}_filters_" . md5(json_encode($filters));
-
         CacheService::trackKey('orders', $cacheKey);
 
         $ordersArray = Cache::remember($cacheKey, 60, function () use ($filters, $perPage, $isApiRequest) {
+
             $filters['per_page'] = $perPage;
 
             $paginator = (new OrderFilterService())->filter($filters);
 
-            $paginator->load([
-                'courier.courierDetail'
-            ]);
+            $paginator->load(['courier.courierDetail']);
 
-            $paginator->setCollection(
-                $paginator->getCollection()
-                    ->filter(fn($order) => $order->is_deleted == 0)
-                    ->map(function ($order) {
-                        $delivered = $order->status?->key === 'delivered';
+            $collection = $paginator->getCollection()
+                ->filter(fn($order) => $order->is_deleted == 0)
+                ->map(function ($order) {
+                    $delivered = $order->status?->key === 'delivered';
+                    $order['rating'] = $delivered ? $order->rating?->rating : null;
+                    $order['courier_phone'] = $order->courier?->courierDetail?->phone ?? null;
 
-                        $order['rating'] = $delivered ? $order->rating?->rating : null;
+                    return $order;
+                });
 
-                        $order['courier_phone'] = $order->courier?->courierDetail?->phone;
-
-                        return $order;
-                    })
-            );
+            $paginator->setCollection($collection);
 
             return $paginator->toArray();
         });
 
         if ($isApiRequest && isset($filters['api_user_filter'])) {
-            $ordersArray['data'] = array_filter($ordersArray['data'], function ($order) use ($filters) {
-                return $order['user_id'] == $filters['api_user_filter'];
-            });
+            $ordersArray['data'] = array_filter($ordersArray['data'], fn($order) => $order['user_id'] == $filters['api_user_filter']);
             $ordersArray['data'] = array_values($ordersArray['data']);
         }
 
         foreach ($ordersArray['data'] as &$order) {
-            $order['created_at'] = \Carbon\Carbon::parse($order['created_at'])->format('d.m.Y H:i');
+            $order['created_at'] = Carbon::parse($order['created_at'])->format('d.m.Y H:i');
         }
 
         return response()->json([
@@ -185,6 +179,7 @@ class OrderController extends Controller
 
         try {
             sleep(1);
+
             $data = $request->validated();
             $plainPassword = null;
 
@@ -198,18 +193,13 @@ class OrderController extends Controller
                 ], 422);
             }
 
+            $userRoleId = Role::where('name', 'user')->value('id');
+            $corporateRoleId = Role::where('name', 'corporate')->value('id');
+
             if ($request->has('api_user_id')) {
-                $apiUserId = $request->api_user_id;
-                $apiUser = User::find($apiUserId);
+                $user = User::findOrFail($request->api_user_id);
 
-                if (!$apiUser) {
-                    return response()->json([
-                        'status' => 'error',
-                        'message' => 'API key ilə əlaqəli istifadəçi tapılmadı.'
-                    ], 401);
-                }
-
-                if ($hasEmail && $data['sender_email'] !== $apiUser->email) {
+                if ($hasEmail && $data['sender_email'] !== $user->email) {
                     return response()->json([
                         'status' => 'error',
                         'message' => 'API key ilə yalnız öz emailinizə sifariş yarada bilərsiniz.'
@@ -217,21 +207,20 @@ class OrderController extends Controller
                 }
 
                 $data = array_merge($data, [
-                    'sender_name' => $apiUser->name,
-                    'sender_phone' => $apiUser->phone,
-                    'sender_email' => $apiUser->email,
-                    'sender_address' => $apiUser->address ?? $data['sender_address'],
-                    'sender_building' => $apiUser->building ?? $data['sender_building'],
-                    'sender_floor' => $apiUser->floor ?? $data['sender_floor'],
-                    'sender_apartment' => $apiUser->apartment ?? $data['sender_apartment'],
-                    'company_name' => $apiUser->type === 'corporate' ? $apiUser->name : ($data['company_name'] ?? null),
-                    'user_id' => $apiUser->id,
+                    'sender_name' => $user->name,
+                    'sender_phone' => $user->phone,
+                    'sender_email' => $user->email,
+                    'sender_address' => $user->address ?? $data['sender_address'],
+                    'sender_building' => $user->building ?? $data['sender_building'],
+                    'sender_floor' => $user->floor ?? $data['sender_floor'],
+                    'sender_apartment' => $user->apartment ?? $data['sender_apartment'],
+                    'company_name' => $user->role?->name === 'corporate' ? $user->name : null,
+                    'user_id' => $user->id,
                 ]);
-
-                $user = $apiUser;
 
             } elseif ($request->filled('user_code')) {
                 $user = User::where('user_code', $request->user_code)->firstOrFail();
+
                 $data = array_merge($data, [
                     'sender_name' => $user->name,
                     'sender_phone' => $user->phone,
@@ -240,20 +229,21 @@ class OrderController extends Controller
                     'sender_building' => $user->building,
                     'sender_floor' => $user->floor,
                     'sender_apartment' => $user->apartment,
-                    'company_name' => $user->type === 'corporate' ? $user->name : null,
+                    'company_name' => $user->role?->name === 'corporate' ? $user->name : null,
                     'user_id' => $user->id,
                 ]);
-            } elseif ($isCorporate || $hasEmail) {
+
+            } elseif ($hasEmail) {
                 $user = User::firstOrCreate(
                     ['email' => $data['sender_email']],
                     [
-                        'name' => $isCorporate ? $data['company_name'] : ($data['sender_name'] ?? 'İstifadəçi'),
-                        'phone' => $data['sender_phone'] ?? null,
-                        'password' => Hash::make($plainPassword = Str::random(10)),
-                        'type' => $isCorporate ? 'corporate' : 'individual',
-                        'address' => $data['sender_address'] ?? null,
-                        'building' => $data['sender_building'] ?? null,
-                        'floor' => $data['sender_floor'] ?? null,
+                        'name'      => $isCorporate ? $data['company_name'] : ($data['sender_name'] ?? 'İstifadəçi'),
+                        'phone'     => $data['sender_phone'] ?? null,
+                        'password'  => Hash::make($plainPassword = Str::random(10)),
+                        'role_id'   => $isCorporate ? $corporateRoleId : $userRoleId,
+                        'address'   => $data['sender_address'] ?? null,
+                        'building'  => $data['sender_building'] ?? null,
+                        'floor'     => $data['sender_floor'] ?? null,
                         'apartment' => $data['sender_apartment'] ?? null,
                     ]
                 );
@@ -266,7 +256,10 @@ class OrderController extends Controller
                 }
 
                 $data['user_id'] = $user->id;
-                if ($isCorporate) $data['company_name'] = $user->name;
+                if ($isCorporate) {
+                    $data['company_name'] = $user->name;
+                }
+
             } else {
                 $user = null;
                 $data['user_id'] = null;
@@ -287,6 +280,7 @@ class OrderController extends Controller
                 $request->has('api_user_id') => 'api',
                 default => 'mobile_app',
             };
+
             $data['source_id'] = OrderSource::where('name', $sourceName)->value('id');
             $data['created_by'] = auth()->id() ?? $request->api_user_id ?? null;
 
@@ -320,9 +314,7 @@ class OrderController extends Controller
 
             $priceData = app(TariffController::class)->calculatePriceInternal($order);
 
-            $basePrice = $priceData['price'];
-            $extraServicesPrice = $order->extraServices->sum('price');
-            $totalPrice = $basePrice + $extraServicesPrice;
+            $totalPrice = $priceData['price'] + $order->extraServices->sum('price');
 
             $order->update([
                 'price' => $totalPrice,
@@ -331,7 +323,6 @@ class OrderController extends Controller
             ]);
 
             CacheService::clearByPrefix('orders');
-
             event(new OrderCreated($order));
 
             return response()->json([

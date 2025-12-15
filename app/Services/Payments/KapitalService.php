@@ -7,11 +7,11 @@ use App\Models\Payment;
 
 class KapitalService
 {
-    protected $baseUrl;
-    protected $username;
-    protected $password;
-    protected $returnUrl;
-    protected $callbackUrl;
+    protected string $baseUrl;
+    protected string $username;
+    protected string $password;
+    protected string $returnUrl;
+    protected string $callbackUrl;
 
     public function __construct()
     {
@@ -30,7 +30,7 @@ class KapitalService
         $payload = [
             'order' => [
                 'typeRid' => 'Order_SMS',
-                'amount' => (string) $payment->amount,
+                'amount' => number_format($payment->amount, 2, '.', ''),
                 'currency' => $payment->currency,
                 'language' => 'az',
                 'description' => 'Sifariş #' . $payment->id,
@@ -46,7 +46,7 @@ class KapitalService
             throw new \Exception('Kapital createPayment error: ' . $response->body());
         }
 
-        return $response->json('order'); // bankdan gələn order məlumatı
+        return $response->json('order');
     }
 
     /**
@@ -77,6 +77,10 @@ class KapitalService
      */
     public function verifyCallback(array $data): bool
     {
-        return isset($data['STATUS']);
+        if (!isset($data['ID'], $data['STATUS'])) {
+            return false;
+        }
+
+        return Payment::where('transaction_id', $data['ID'])->exists();
     }
 }

@@ -77,6 +77,19 @@ class Order extends Model
         'price' => 'decimal:2',
     ];
 
+    public function scopeVisibleFor($query, $user)
+    {
+        return match ($user->role->name) {
+            'user' => $query->where('user_id', $user->id),
+            'corporate' => $query->where(function($q) use ($user) {
+                $q->where('user_id', $user->id)
+                    ->orWhere('created_by', $user->id);
+            }),
+            'courier' => $query->where('courier_id', $user->id),
+            default => $query,
+        };
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);
@@ -100,6 +113,11 @@ class Order extends Model
     public function packageType()
     {
         return $this->belongsTo(PackageType::class);
+    }
+
+    public function payments()
+    {
+        return $this->hasMany(Payment::class, 'order_id');
     }
 
     public function paymentMethod()
