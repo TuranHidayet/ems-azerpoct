@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class Order extends Model
 {
+    const STATUS_CANCELLED = 'cancelled';
+
     protected $fillable = [
         'user_id',
         'source_id',
@@ -69,6 +71,10 @@ class Order extends Model
         'sms_notification',
         'is_deleted',
         'distance_km',
+        'status_id',
+        'cancelled_at',
+        'cancelled_by',
+        'cancel_reason',
     ];
 
 
@@ -79,13 +85,22 @@ class Order extends Model
 
     public function scopeVisibleFor($query, $user)
     {
+        if (!$user || !$user->role) {
+            return $query;
+        }
+
         return match ($user->role->name) {
             'user' => $query->where('user_id', $user->id),
+
             'corporate' => $query->where(function($q) use ($user) {
                 $q->where('user_id', $user->id)
                     ->orWhere('created_by', $user->id);
             }),
+
             'courier' => $query->where('courier_id', $user->id),
+
+            'admin', 'dispatcher' => $query,
+
             default => $query,
         };
     }

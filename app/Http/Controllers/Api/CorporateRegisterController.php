@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\CorporateRegisterRequest;
+use App\Http\Requests\Corporate\CorporateEditRequest;
+use App\Http\Requests\Corporate\CorporateRegisterRequest;
 use App\Models\User;
 use App\Models\UserBankAccount;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -104,86 +106,96 @@ class CorporateRegisterController extends Controller
         }
     }
 
-    public function update(CorporateRegisterRequest $request, $id)
+    public function update(CorporateEditRequest $request, $id)
     {
         try {
+            // İstifadəçini tap
             $user = User::findOrFail($id);
 
-            Log::info('Corporate user update attempt', ['user_id' => $user->id]);
+            DB::beginTransaction();
 
-            $user->update([
-                'name' => $request->name,
-                'email' => $request->email,
-                'phone' => $request->phone,
-                'voen' => $request->voen,
-                'role_id' => $request->role_id,
-                'address' => $request->address,
-                'building' => $request->building,
-                'floor' => $request->floor,
-                'apartment' => $request->apartment,
-                'type' => 'corporate',
-                'password' => $request->password
-                    ? Hash::make($request->password)
-                    : $user->password,
-            ]);
+            // Validated məlumatları al
+            $validated = $request->validated();
 
-            $bank = UserBankAccount::where('user_id', $user->id)->first();
+            // User məlumatlarını ayır (bank məlumatları olmadan)
+            $userData = [
+                'name' => $validated['name'] ?? $user->name,
+                'email' => $validated['email'] ?? $user->email,
+                'phone' => $validated['phone'] ?? $user->phone,
+                'voen' => $validated['voen'] ?? $user->voen,
+                'role_id' => $validated['role_id'] ?? $user->role_id,
+                'address' => $validated['address'] ?? $user->address,
+                'building' => $validated['building'] ?? $user->building,
+                'floor' => $validated['floor'] ?? $user->floor,
+                'apartment' => $validated['apartment'] ?? $user->apartment,
+            ];
 
-            $uploadedFiles = $bank && $bank->files ? $bank->files : [];
-
-            if ($request->hasFile('files')) {
-                $files = $request->file('files');
-
-                if (!is_array($files)) {
-                    $files = [$files];
-                }
-
-                foreach ($files as $index => $file) {
-                    if ($file->isValid()) {
-                        $path = $file->store('user_bank_accounts', 'public');
-                        $uploadedFiles[] = $path;
-
-                        Log::info("Updated file {$index} uploaded", ['path' => $path]);
-                    }
-                }
+            // Şifrə əlavə et (əgər göndərilibsə)
+            if (!empty($validated['password'])) {
+                $userData['password'] = Hash::make($validated['password']);
             }
 
-            if ($bank) {
-                $bank->update([
-                    'currency' => $request->currency,
-                    'bank_name' => $request->bank_name,
-                    'bank_email' => $request->bank_email,
-                    'bank_phone' => $request->bank_phone,
-                    'bank_address' => $request->bank_address,
-                    'branch_code' => $request->branch_code,
-                    'bank_voen' => $request->bank_voen,
-                    'swift_code' => $request->swift_code,
-                    'correspondent_account' => $request->correspondent_account,
-                    'beneficiary_name' => $request->beneficiary_name,
-                    'beneficiary_account' => $request->beneficiary_account,
-                    'beneficiary_voen' => $request->beneficiary_voen,
-                    'files' => $uploadedFiles
-                ]);
+            // İstifadəçini yenilə
+            $user->update($userData);
+
+            // Bank məlumatlarını ayır
+            $bankData = array_filter([
+                'currency' => $validated['currency'] ?? null,
+                'bank_name' => $validated['bank_name'] ?? null,
+                'bank_email' => $validated['bank_email'] ?? null,
+                'bank_phone' => $validated['bank_phone'] ?? null,
+                'bank_address' => $validated['bank_address'] ?? null,
+                'branch_code' => $validated['branch_code'] ?? null,
+                'bank_voen' => $validated['bank_voen'] ?? null,
+                'swift_code' => $validated['swift_code'] ?? null,
+                'correspondent_account' => $validated['correspondent_account'] ?? null,
+                'beneficiary_name' => $validated['beneficiary_name'] ?? null,
+                'beneficiary_account' => $validated['beneficiary_account'] ?? null,
+                'beneficiary_voen' => $validated['beneficiary_voen'] ?? null,
+            ], fn($value) => !is_null($value));
+
+            // Bank məlumatlarını yenilə və ya yarat
+            if (!empty($bankData)) {
+                $user->bankAccount()->updateOrCreate(
+                    ['user_id' => $user->id],
+                    $bankData
+                );
             }
+
+            DB::commit();
+
+            // Yenilənmiş məlumatları relation ilə yüklə
+            $user->load('bankAccount', 'role');
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'Corporate istifadəçi uğurla yeniləndi',
-                'data' => [
-                    'user' => $user,
-                    'bank' => $bank,
-                ]
-            ]);
+                'message' => 'Məlumatlar uğurla yeniləndi',
+                'data' => $user
+            ], 200);
+
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            DB::rollBack();
+
+            return response()->json([
+                'status' => 'error',
+                'message' => 'İstifadəçi tapılmadı',
+                'error' => 'ID: ' . $id . ' olan istifadəçi mövcud deyil'
+            ], 404);
 
         } catch (\Exception $e) {
-            Log::error('Corporate update failed', [
-                'error' => $e->getMessage()
+            DB::rollBack();
+
+            Log::error('Corporate update error', [
+                'user_id' => $id,
+                'error' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine()
             ]);
 
             return response()->json([
                 'status' => 'error',
                 'message' => 'Yeniləmə zamanı xəta baş verdi',
-                'error' => $e->getMessage()
+                'error' => config('app.debug') ? $e->getMessage() : 'Sistem xətası'
             ], 500);
         }
     }

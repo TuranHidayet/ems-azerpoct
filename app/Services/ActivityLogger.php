@@ -18,6 +18,10 @@ class ActivityLogger
     {
         $user = Auth::user();
 
+        if (!empty($data['model'])) {
+            $data['model'] = class_basename($data['model']);
+        }
+
         $default = [
             'type' => $data['type'] ?? 'audit',
             'level' => $data['level'] ?? 'info',
@@ -49,7 +53,7 @@ class ActivityLogger
         LogEntry::create($payload);
     }
 
-    
+
     protected function maskSensitive($arr)
     {
         $sensitive = ['password', 'password_confirmation', 'card_number', 'cvv', 'token'];
@@ -105,10 +109,22 @@ class ActivityLogger
     protected function translateAction(string $action): string
     {
         return match (strtolower($action)) {
-            'created' => 'yaratma',
-            'updated' => 'yeniləmə',
-            'deleted' => 'silmə',
-            'viewed' => 'baxış',
+            'created'   => 'yaratma',
+            'updated'   => 'yeniləmə',
+            'deleted'   => 'silmə',
+            'viewed'    => 'baxış',
+            'cancelled' => 'ləğv',
+            'approved'  => 'təsdiq',
+            'rejected'  => 'rədd',
+            'shipped'   => 'göndərmə',
+            'delivered' => 'çatdırılma',
+            'paid'      => 'ödəmə',
+            'refunded'  => 'geri ödəniş',
+            'assigned'  => 'təyin edilib',
+            'completed' => 'tamamlanıb',
+            'pending'   => 'gözləyir',
+            'failed'    => 'uğursuz',
+            'processed' => 'emal edildi',
             default => $action,
         };
     }

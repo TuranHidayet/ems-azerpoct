@@ -215,7 +215,7 @@ class FinancialInvoiceController extends Controller
 
     public function show(FinancialInvoice $financialInvoice)
     {
-        $financialInvoice->load('items.extraService');
+        $financialInvoice->load('items.extraService', 'client.bankAccount');
 
         return response()->json([
             'message' => 'Hesab-faktura detalları uğurla gətirildi.',
@@ -369,27 +369,56 @@ class FinancialInvoiceController extends Controller
         $invoice = FinancialInvoice::findOrFail($request->input('invoice_id'));
 
         if ($request->hasFile('pdf_file')) {
+
             $file = $request->file('pdf_file');
 
-            $filePath = 'financial_invoices/invoice_' . $invoice->id . '.pdf';
-            Storage::putFileAs('financial_invoices', $file, 'invoice_' . $invoice->id . '.pdf');
+            // Storage path
+            $fileName = 'invoice_' . $invoice->id . '.pdf';
+            $filePath = 'financial_invoices/' . $fileName;
 
-            $invoice->update(['pdf_path' => $filePath]);
+            // Public disk-də saxla
+            Storage::disk('public')->putFileAs('financial_invoices', $file, $fileName);
 
-            return response()->json(['status' => 'success', 'pdf_path' => $filePath]);
+            // Database-də path-i saxla
+            $invoice->update([
+                'pdf_path' => $filePath
+            ]);
+
+            return response()->json([
+                'status'  => 'success',
+                'pdf_url' => asset('storage/' . $filePath), // Tam URL browser-də açmaq üçün
+            ]);
         }
 
-        return response()->json(['status' => 'error', 'message' => 'PDF file not sent'], 400);
+        return response()->json([
+            'status' => 'error',
+            'message' => 'PDF file not sent'
+        ], 400);
     }
 
-
-    public function pdf(FinancialInvoice $invoice)
+    public function userPdf($id)
     {
-        if ($invoice->client_id !== auth()->id()) abort(403);
-        if (!$invoice->pdf_path || !\Storage::exists($invoice->pdf_path)) abort(404);
+        $invoice = FinancialInvoice::findOrFail($id);
 
-        return response()->file(storage_path('app/' . $invoice->pdf_path), [
-            'Content-Type' => 'application/pdf'
+        if (!$invoice->pdf_path) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Bu invoice üçün PDF yaradılmayıb!'
+            ], 404);
+        }
+
+        if (!Storage::disk('public')->exists($invoice->pdf_path)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'PDF fayl tapılmadı! Path: ' . $invoice->pdf_path
+            ], 404);
+        }
+
+        $fullPath = Storage::disk('public')->path($invoice->pdf_path);
+
+        return response()->file($fullPath, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . basename($invoice->pdf_path) . '"'
         ]);
     }
 
