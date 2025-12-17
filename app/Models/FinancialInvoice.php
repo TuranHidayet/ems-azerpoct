@@ -23,6 +23,7 @@ class FinancialInvoice extends Model
         'total_with_vat',
         'created_by',
         'notes',
+        'pdf_path',
     ];
 
     protected $casts = [

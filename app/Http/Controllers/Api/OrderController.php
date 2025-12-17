@@ -13,6 +13,7 @@ use App\Models\OrderSource;
 use App\Models\User;
 use App\Models\Zone;
 use App\Models\Role;
+use App\Services\OrderCancelService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -760,6 +761,34 @@ class OrderController extends Controller
             'status' => true,
             'message' => 'Sifariş uğurla bərpa edildi',
             'data' => $order->fresh()
+        ]);
+    }
+
+    public function cancel(Request $request, $id, OrderCancelService $service)
+    {
+        $request->validate([
+            'reason' => 'nullable|string|min:3',
+        ]);
+
+        $order = Order::with('status')->findOrFail($id);
+
+        $user = auth()->user();
+
+        // Role əsasında actor təyin edirik
+        $actor = optional($user->role)->name === 'user' || optional($user->role)->name === 'corporate'
+            ? 'customer'
+            : 'staff';
+
+        $service->cancel(
+            $order,
+            $user,
+            $request->reason,
+            $actor
+        );
+
+        return response()->json([
+            'status' => 'ok',
+            'message' => 'Sifariş ləğv edildi',
         ]);
     }
 }

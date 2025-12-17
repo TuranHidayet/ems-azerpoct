@@ -21,6 +21,7 @@ class LogController extends Controller
     public function index(Request $request, LogFilterService $filterService)
     {
         $logs = $filterService->filter($request->all());
+
         return LogResource::collection($logs);
     }
 

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Requests;
+namespace App\Http\Requests\Corporate;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules\Password;
@@ -55,7 +55,6 @@ class CorporateRegisterRequest extends FormRequest
         return [
             'name.required' => 'Şirkət adı mütləqdir',
             'phone.required' => 'Telefon nömrəsi mütləqdir',
-
             'address.string' => 'Ünvan düzgün formatda olmalıdır',
             'address.max' => 'Ünvan maksimum 255 simvol ola bilər',
             'building.string' => 'Bina düzgün formatda olmalıdır',

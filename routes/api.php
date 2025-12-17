@@ -94,6 +94,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('{id}/delivery', [OrderController::class, 'updateDelivery']);
         Route::put('{order}/status', [OrderController::class, 'updateStatus']);
         Route::post('{id}/restore', [OrderController::class, 'restore']);
+        Route::post('{id}/cancel', [OrderController::class, 'cancel']);
 
 
         Route::get('{id}', [OrderController::class, 'show']);
@@ -176,7 +177,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('{financialInvoice}', [FinancialInvoiceController::class, 'destroy']);
         Route::get('{id}/export', [FinancialInvoiceController::class, 'export']);
         Route::post('/save-pdf', [FinancialInvoiceController::class, 'savePdf']);
-        Route::get('{invoice}/pdf', [FinancialInvoiceController::class, 'pdf']);
+        Route::get('{id}/userPdf', [FinancialInvoiceController::class, 'userPdf']);
     });
 
     // Vehicle
