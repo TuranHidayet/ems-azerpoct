@@ -28,7 +28,7 @@ class FinancialInvoiceController extends Controller
         $perPage = (int) $request->get('per_page', 20);
         $invoices = $builder->listInvoices($request->all(), $perPage);
 
-        $invoices->load('items.extraService');
+        $invoices->load('items.extraService', 'client.bankAccount');
 
         return response()->json([
             'message' => 'Hesab-fakturalar uğurla gətirildi.',
@@ -44,57 +44,52 @@ class FinancialInvoiceController extends Controller
 
         $clients = $clientId === 'all'
             ? User::where('is_deleted', 0)->get()
-            : User::where('id', (int)$clientId)->get();
+            : User::where('id', (int) $clientId)->get();
 
         $invoices = [];
 
-        DB::transaction(function () use ($clients, $validated, &$invoices, $request) {
+        DB::transaction(function () use ($clients, $validated, &$invoices) {
+
             $vatPercent = getVatPercentage();
 
             foreach ($clients as $client) {
-                $orderQuery = Order::query()->where('user_id', $client->id);
 
-                if (!empty($validated['period_start'])) {
-                    $orderQuery->whereDate('created_at', '>=', $validated['period_start']);
-                }
-                if (!empty($validated['period_end'])) {
-                    $orderQuery->whereDate('created_at', '<=', $validated['period_end']);
-                }
-                if (!empty($validated['order_ids'])) {
-                    $orderQuery->whereIn('id', $validated['order_ids']);
+                $orders = Order::where('user_id', $client->id)
+                    ->where('is_invoiced', 0)
+                    ->get();
+
+                if ($orders->isEmpty()) {
+                    continue;
                 }
 
-                $orderQuery->where('price', '>', 0);
-                $orders = $orderQuery->get();
-
-                if ($orders->isEmpty()) continue;
-
-                $first = $orders->first();
-                $clientName = $first->company_name ?: $first->sender_name;
+                $clientName = $client->company_name
+                    ?? $client->name
+                    ?? 'Müştəri #' . $client->id;
 
                 $invoice = FinancialInvoice::create([
                     'client_id'      => $client->id,
                     'client_name'    => $clientName,
                     'invoice_number' => generateInvoiceNumber(),
+                    'status'         => 'unpaid',
                     'period_start'   => $validated['period_start'] ?? null,
                     'period_end'     => $validated['period_end'] ?? null,
                     'due_date'       => $validated['due_date'] ?? null,
-                    'status'         => 'unpaid',
                     'payment_method' => $validated['payment_method'] ?? null,
-                    'currency'       => 'AZN',
-                    'created_by'     => optional($request->user())->id,
                     'notes'          => $validated['notes'] ?? null,
+                    'created_by'     => auth()->id(),
                 ]);
 
                 foreach ($orders as $order) {
-                    $amountWithoutVat = (float)$order->price;
-                    $vatAmount = round($amountWithoutVat * ($vatPercent / 100), 2);
-                    $amountWithVat = $amountWithoutVat + $vatAmount;
 
+                    $baseAmount = (float) $order->price;
+                    $vatAmount = round($baseAmount * ($vatPercent / 100), 2);
+                    $amountWithVat = $baseAmount + $vatAmount;
+
+                    // 1️⃣ Əsas order item
                     FinancialInvoiceItem::create([
                         'financial_invoice_id' => $invoice->id,
                         'order_id'             => $order->id,
-                        'service_type'         => $order->delivery_type,
+                        'service_type'         => 'order',
                         'description'          => 'Göndəriş xidməti (Order #' . $order->id . ')',
                         'from_name'            => $order->sender_name,
                         'from_address'         => $order->sender_address,
@@ -104,71 +99,96 @@ class FinancialInvoiceController extends Controller
                         'to_address'           => $order->receiver_address,
                         'to_phone'             => $order->receiver_phone,
                         'to_email'             => $order->receiver_email,
-                        'waybill_number'       => (string)$order->id,
+                        'waybill_number'       => $order->barcode,
                         'pickup_at'            => $order->created_at,
-                        'delivered_at'         => $order->delivery_date ? now()->setDateFrom($order->delivery_date) : null,
-                        'amount_without_vat'   => $amountWithoutVat,
+                        'delivered_at'         => $order->delivery_date
+                            ? now()->setDateFrom($order->delivery_date)
+                            : null,
+                        'amount_without_vat'   => $baseAmount,
                         'vat_amount'           => $vatAmount,
                         'amount_with_vat'      => $amountWithVat,
                     ]);
 
+                    // 2️⃣ Extra xidmətləri ayrıca item olaraq əlavə et
                     $extraServices = DB::table('order_extra_service')
                         ->join('extra_services', 'order_extra_service.extra_service_id', '=', 'extra_services.id')
                         ->join('extra_service_translations as est', function ($join) {
                             $join->on('extra_services.id', '=', 'est.extra_service_id')
-                                ->where('est.locale', app()->getLocale()); // az, en və s.
+                                ->where('est.locale', app()->getLocale());
                         })
                         ->where('order_extra_service.order_id', $order->id)
-                        ->select([
-                            'extra_services.id',
-                            'extra_services.price',
-                            'est.name'
-                        ])
+                        ->select(['extra_services.price', 'est.name'])
                         ->get();
 
                     foreach ($extraServices as $extra) {
-                        $extraVat = round($extra->price * ($vatPercent / 100), 2);
-                        $extraTotal = $extra->price + $extraVat;
-
                         FinancialInvoiceItem::create([
                             'financial_invoice_id' => $invoice->id,
                             'order_id'             => $order->id,
-                            'extra_service_id'     => $extra->id,
                             'service_type'         => 'extra',
-                            'description'          => $extra->name,
+                            'description'          => 'Əlavə xidmət: ' . $extra->name,
+                            'from_name'            => $order->sender_name,
+                            'from_address'         => $order->sender_address,
+                            'from_phone'           => $order->sender_phone,
+                            'from_email'           => $order->sender_email,
+                            'to_name'              => $order->receiver_name,
+                            'to_address'           => $order->receiver_address,
+                            'to_phone'             => $order->receiver_phone,
+                            'to_email'             => $order->receiver_email,
+                            'waybill_number'       => $order->barcode,
+                            'pickup_at'            => $order->created_at,
+                            'delivered_at'         => $order->delivery_date
+                                ? now()->setDateFrom($order->delivery_date)
+                                : null,
                             'amount_without_vat'   => $extra->price,
-                            'vat_amount'           => $extraVat,
-                            'amount_with_vat'      => $extraTotal,
+                            'vat_amount'           => 0,
+                            'amount_with_vat'      => $extra->price,
                         ]);
                     }
+
+                    $order->update(['is_invoiced' => 1]);
                 }
 
+                // Yuxarı summary cəmləri hesabla
                 $invoice->recalcTotals();
 
                 $invoices[] = $invoice->load([
-                    'items.extraService',
-                    'client:id,name,address,phone,voen,contract_number,contract_date'
+                    'items' => function ($q) {
+                        $q->select(
+                            'id',
+                            'financial_invoice_id',
+                            'order_id',
+                            'service_type',
+                            'description',
+                            'amount_without_vat',
+                            'vat_amount',
+                            'amount_with_vat',
+                            'waybill_number',
+                            'pickup_at',
+                            'delivered_at'
+                        );
+                    },
+                    'items.order:id,invoice_number,sender_name,receiver_name',
                 ]);
             }
         });
 
         $companySettings = [
-            "company_name"  => setting('company_name'),
-            "voen"          => setting('company_voen'),
-            "address"       => setting('company_address'),
-            "phone"         => setting('company_phone'),
-            "email"         => setting('company_email'),
+            'company_name' => setting('company_name'),
+            'voen'         => setting('company_voen'),
+            'address'      => setting('company_address'),
+            'phone'        => setting('company_phone'),
+            'email'        => setting('company_email'),
         ];
 
         return response()->json([
             'message' => $clientId === 'all'
                 ? 'Bütün müştərilər üçün fakturalar yaradıldı.'
                 : 'Hesab-faktura uğurla yaradıldı.',
-            "data"     => [
-                "invoices" => $invoices,
-                "company"  => $companySettings
+            'data' => [
+                'invoices' => $invoices,
+                'company'  => $companySettings,
             ],
-            'status'  => 'success',
+            'status' => 'success',
         ], 201);
     }
 
@@ -215,7 +235,7 @@ class FinancialInvoiceController extends Controller
 
     public function show(FinancialInvoice $financialInvoice)
     {
-        $financialInvoice->load('items.extraService', 'client.bankAccount');
+        $financialInvoice->load('items.extraService', 'client.bankAccount', 'items.order.deliveryType.translations');
 
         return response()->json([
             'message' => 'Hesab-faktura detalları uğurla gətirildi.',
@@ -372,21 +392,18 @@ class FinancialInvoiceController extends Controller
 
             $file = $request->file('pdf_file');
 
-            // Storage path
             $fileName = 'invoice_' . $invoice->id . '.pdf';
             $filePath = 'financial_invoices/' . $fileName;
 
-            // Public disk-də saxla
             Storage::disk('public')->putFileAs('financial_invoices', $file, $fileName);
 
-            // Database-də path-i saxla
             $invoice->update([
                 'pdf_path' => $filePath
             ]);
 
             return response()->json([
                 'status'  => 'success',
-                'pdf_url' => asset('storage/' . $filePath), // Tam URL browser-də açmaq üçün
+                'pdf_url' => asset('storage/' . $filePath),
             ]);
         }
 

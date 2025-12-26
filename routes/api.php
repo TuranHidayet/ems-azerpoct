@@ -84,41 +84,104 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Order management
     Route::prefix('orders')->group(function () {
-        Route::get('/deleted', [OrderController::class, 'deleted']);
-        Route::get('/', [OrderController::class, 'index']);
-        Route::get('/group-by-company', [OrderController::class, 'ordersGroupedByCompany']);
-        Route::post('/', [OrderController::class, 'store']);
 
-        Route::post('{id}/send', [OrderController::class, 'sendOrder']);
-        Route::post('{id}/assign-courier', [OrderController::class, 'assignCourier']);
-        Route::put('{id}/delivery', [OrderController::class, 'updateDelivery']);
-        Route::put('{order}/status', [OrderController::class, 'updateStatus']);
-        Route::post('{id}/restore', [OrderController::class, 'restore']);
-        Route::post('{id}/cancel', [OrderController::class, 'cancel']);
+        Route::get('/deleted', [OrderController::class, 'deleted'])
+            ->middleware('permission:Sifarişler');
 
+        Route::get('/', [OrderController::class, 'index'])
+            ->middleware('permission:Sifarişler');
 
-        Route::get('{id}', [OrderController::class, 'show']);
-        Route::put('{id}', [OrderController::class, 'update']);
-        Route::delete('{id}', [OrderController::class, 'destroy']);
+        Route::get('/group-by-company', [OrderController::class, 'ordersGroupedByCompany'])
+            ->middleware('permission:Sifarişler');
+
+        Route::post('/', [OrderController::class, 'store'])
+            ->middleware('permission:Sifariş yaratmaq');
+
+        Route::post('{id}/send', [OrderController::class, 'sendOrder'])
+            ->middleware('permission:Sifariş teyini');
+
+        Route::post('{id}/assign-courier', [OrderController::class, 'assignCourier'])
+            ->middleware('permission:Sifarişi kuryerə təyin etmək');
+
+        Route::put('{id}/delivery', [OrderController::class, 'updateDelivery'])
+            ->middleware('permission:Sifariş statusunu dəyişmək');
+
+        Route::put('{order}/status', [OrderController::class, 'updateStatus'])
+            ->middleware('permission:Sifariş statusunu dəyişmək');
+
+        Route::post('{id}/restore', [OrderController::class, 'restore'])
+            ->middleware('permission:Sifarişler');
+
+        Route::post('{id}/cancel', [OrderController::class, 'cancel'])
+            ->middleware('permission:Sifariş statusunu dəyişmək');
+
+        Route::get('{id}', [OrderController::class, 'show'])
+            ->middleware('permission:Sifarişler');
+
+        Route::put('{id}', [OrderController::class, 'update'])
+            ->middleware('permission:Sifariş statusunu dəyişmək');
+
+        Route::delete('{id}', [OrderController::class, 'destroy'])
+            ->middleware('permission:Sifariş silmək');
     });
 
     // User management
     Route::prefix('users')->group(function () {
-        Route::get('/deleted', [UserController::class, 'deleted']);
-        Route::get('/admins', [UserController::class, 'adminUsers']);
-        Route::get('/dispatchers', [UserController::class, 'dispatchers']);
-        Route::get('/couriers', [UserController::class, 'getCouriers']);
-        Route::get('/corporates', [UserController::class, 'getCorporates']);
-        Route::get('/individuals', [UserController::class, 'getIndividuals']);
-        Route::apiResource('/', UserController::class)->parameters(['' => 'user']);
-        Route::post('{id}/assign-role', [UserController::class, 'assignRole']);
-        Route::get('{id}/invoices', [UserController::class, 'invoices']);
-        Route::post('{id}/restore', [UserController::class, 'restore']);
 
-        Route::get('/corporate/{id}', [CorporateRegisterController::class, 'show']);
-        Route::get('/corporate/{id}/edit', [CorporateRegisterController::class, 'edit']);
-        Route::post('/corporate/{id}', [CorporateRegisterController::class, 'update']);
-        Route::delete('/corporate/{id}', [CorporateRegisterController::class, 'destroy']);
+        Route::get('/deleted', [UserController::class, 'deleted'])
+            ->middleware('permission:istifadeciler');
+
+        Route::get('/admins', [UserController::class, 'adminUsers'])
+            ->middleware('permission:admins');
+
+        Route::get('/dispatchers', [UserController::class, 'dispatchers'])
+            ->middleware('permission:Dispetcherlər');
+
+        Route::get('/couriers', [UserController::class, 'getCouriers'])
+            ->middleware('permission:courier');
+
+        Route::get('/corporates', [UserController::class, 'getCorporates'])
+            ->middleware('permission:istifadeciler');
+
+        Route::get('/individuals', [UserController::class, 'getIndividuals'])
+            ->middleware('permission:istifadeciler');
+
+        Route::get('/', [UserController::class, 'index'])
+            ->middleware('permission:istifadeciler');
+
+        Route::post('/', [UserController::class, 'store'])
+            ->middleware('permission:istifadeciler');
+
+        Route::get('{user}', [UserController::class, 'show'])
+            ->middleware('permission:istifadeciler');
+
+        Route::put('{user}', [UserController::class, 'update'])
+            ->middleware('permission:istifadeciler');
+
+        Route::delete('{user}', [UserController::class, 'destroy'])
+            ->middleware('permission:delete-user');
+
+        Route::post('{id}/assign-role', [UserController::class, 'assignRole'])
+            ->middleware('permission:Roles');
+
+        Route::get('{id}/invoices', [UserController::class, 'invoices'])
+            ->middleware('permission:Invoyslar');
+
+        Route::post('{id}/restore', [UserController::class, 'restore'])
+            ->middleware('permission:istifadeciler');
+
+        Route::get('/corporate/{id}', [CorporateRegisterController::class, 'show'])
+            ->middleware('permission:istifadeciler');
+
+        Route::get('/corporate/{id}/edit', [CorporateRegisterController::class, 'edit'])
+            ->middleware('permission:istifadeciler');
+
+        Route::post('/corporate/{id}', [CorporateRegisterController::class, 'update'])
+            ->middleware('permission:istifadeciler');
+
+        Route::delete('/corporate/{id}', [CorporateRegisterController::class, 'destroy'])
+            ->middleware('permission:istifadeciler');
+
     });
 
     Route::get('/corporate-users/search', [UserController::class, 'searchCorporate']);
@@ -128,11 +191,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::apiResource('/', RoleController::class)->parameters(['roles' => 'role']);
         Route::post('{role}/assign-permission', [RoleController::class, 'assignPermissions']);
         Route::post('{role}/remove-permissions', [RoleController::class, 'removePermission']);
-
     });
     Route::apiResource('permissions', PermissionController::class);
     Route::apiResource('permission-links', PermissionLinkController::class);
-//    Route::apiResource('frontend-links', FrontendLinkController::class);
 
     // Invoice management
     Route::prefix('invoices')->group(function () {
@@ -143,13 +204,20 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('invoice-items', InvoiceItemController::class);
 
     // System configurations
-    Route::apiResource('order-statuses', OrderStatusController::class);
-    Route::post('/order-statuses/reorder', [OrderStatusController::class, 'reorder']);
-    Route::apiResource('delivery-types', DeliveryTypeController::class);
-    Route::apiResource('package-types', PackageTypeController::class);
-    Route::apiResource('payment-methods', PaymentMethodController::class);
-    Route::apiResource('payment-statuses', PaymentStatusController::class);
-    Route::apiResource('extra-services', ExtraServiceController::class);
+    Route::apiResource('order-statuses', OrderStatusController::class)
+        ->middleware('permission:order-statuses');
+    Route::post('/order-statuses/reorder', [OrderStatusController::class, 'reorder'])
+        ->middleware('permission:reorder');
+    Route::apiResource('delivery-types', DeliveryTypeController::class)
+        ->middleware('permission:delivery-type');
+    Route::apiResource('package-types', PackageTypeController::class)
+        ->middleware('permission:package-types');
+    Route::apiResource('payment-methods', PaymentMethodController::class)
+        ->middleware('permission:payment-type');
+    Route::apiResource('payment-statuses', PaymentStatusController::class)
+        ->middleware('permission:payment-type');
+    Route::apiResource('extra-services', ExtraServiceController::class)
+        ->middleware('permission:extra-servis');
     Route::apiResource('order-sources', OrderSourceController::class);
 
     // Logs
