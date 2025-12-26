@@ -37,7 +37,6 @@ use App\Http\Controllers\Api\{
 };
 use App\Http\Controllers\Reports\OrderReportController;
 use App\Http\Controllers\Reports\InvoiceReportController;
-
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
 
@@ -62,7 +61,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/payment/success', [PaymentController::class, 'success']);
     Route::get('/payments/status/{transactionId}', [PaymentController::class, 'status']);
 
-
     // Email verification
     Route::prefix('email')->name('verification.')->group(function () {
         Route::get('verify/{id}/{hash}', function (EmailVerificationRequest $request) {
@@ -84,73 +82,37 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Order management
     Route::prefix('orders')->group(function () {
-
         Route::get('/deleted', [OrderController::class, 'deleted']);
-
         Route::get('/', [OrderController::class, 'index']);
-
         Route::get('/group-by-company', [OrderController::class, 'ordersGroupedByCompany']);
-
         Route::post('/', [OrderController::class, 'store']);
-
         Route::post('{id}/send', [OrderController::class, 'sendOrder']);
-
         Route::post('{id}/assign-courier', [OrderController::class, 'assignCourier']);
-
         Route::put('{id}/delivery', [OrderController::class, 'updateDelivery']);
-
         Route::put('{order}/status', [OrderController::class, 'updateStatus']);
-
         Route::post('{id}/restore', [OrderController::class, 'restore']);
-
         Route::post('{id}/cancel', [OrderController::class, 'cancel']);
-
         Route::get('{id}', [OrderController::class, 'show']);
-
         Route::put('{id}', [OrderController::class, 'update']);
-
         Route::delete('{id}', [OrderController::class, 'destroy']);
     });
 
     // User management
     Route::prefix('users')->group(function () {
-
         Route::get('/deleted', [UserController::class, 'deleted']);
-
         Route::get('/admins', [UserController::class, 'adminUsers']);
-
         Route::get('/dispatchers', [UserController::class, 'dispatchers']);
-
         Route::get('/couriers', [UserController::class, 'getCouriers']);
-
         Route::get('/corporates', [UserController::class, 'getCorporates']);
-
         Route::get('/individuals', [UserController::class, 'getIndividuals']);
-
-        Route::get('/', [UserController::class, 'index']);
-
-        Route::post('/', [UserController::class, 'store']);
-
-        Route::get('{user}', [UserController::class, 'show']);
-
-        Route::put('{user}', [UserController::class, 'update']);
-
-        Route::delete('{user}', [UserController::class, 'destroy']);
-
+        Route::apiResource('/', UserController::class)->parameters(['' => 'user']);
         Route::post('{id}/assign-role', [UserController::class, 'assignRole']);
-
         Route::get('{id}/invoices', [UserController::class, 'invoices']);
-
         Route::post('{id}/restore', [UserController::class, 'restore']);
-
         Route::get('/corporate/{id}', [CorporateRegisterController::class, 'show']);
-
         Route::get('/corporate/{id}/edit', [CorporateRegisterController::class, 'edit']);
-
         Route::post('/corporate/{id}', [CorporateRegisterController::class, 'update']);
-
         Route::delete('/corporate/{id}', [CorporateRegisterController::class, 'destroy']);
-
     });
 
     Route::get('/corporate-users/search', [UserController::class, 'searchCorporate']);
@@ -163,6 +125,7 @@ Route::middleware('auth:sanctum')->group(function () {
     });
     Route::apiResource('permissions', PermissionController::class);
     Route::apiResource('permission-links', PermissionLinkController::class);
+    // Route::apiResource('frontend-links', FrontendLinkController::class);
 
     // Invoice management
     Route::prefix('invoices')->group(function () {
@@ -198,6 +161,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Languages
     Route::apiResource('languages', LanguageController::class);
 
+    // Financial invoices
     Route::prefix('financial-invoices')->group(function () {
         Route::get('/', [FinancialInvoiceController::class, 'index']);
         Route::post('/', [FinancialInvoiceController::class, 'store']);
@@ -224,35 +188,31 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('tariffs', TariffController::class);
     Route::post('/calculate-price', [TariffController::class, 'calculatePrice']);
 
-    // Zona
+    // Zones
     Route::apiResource('zones', ZoneController::class);
 
     // Reports
     Route::prefix('reports')->group(function () {
         Route::get('orders', [OrderReportController::class, 'index']);
-
         Route::get('payment-method', [OrderReportController::class, 'paymentMethodReport']);
         Route::get('invoice-payment', [InvoiceReportController::class, 'invoicePaymentStatus']);
-
         Route::get('revenue', [\App\Http\Controllers\Reports\RevenueReportController::class, 'index']);
     });
 
-    //  Courier Payments
+    // Courier Payments
     Route::apiResource('courier-payments', CourierPaymentController::class);
 
-    //   invoices scan
+    // Invoices scan
     Route::post('/company-invoice/scan', [CompanyInvoiceScanController::class, 'scan']);
     Route::post('/invoice-numbers/store', [InvoiceNumberController::class, 'store']);
     Route::get('/invoice-numbers/report', [InvoiceNumberController::class, 'report']);
     Route::get('/company-invoices/report/{userId}', [CompanyInvoiceScanController::class, 'report']);
 
-
-    //  Chat
+    // Chat
     Route::get('/orders/{order}/chat', [ChatMessageController::class, 'index']);
     Route::get('/chat/all', [ChatMessageController::class, 'userChats']);
     Route::post('/orders/{order}/chat', [ChatMessageController::class, 'store']);
 });
-
 
 Route::middleware(['apiKey'])->post('/create-api-key', [UserController::class, 'createApiKey']);
 
