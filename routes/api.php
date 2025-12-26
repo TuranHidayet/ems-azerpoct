@@ -115,59 +115,41 @@ Route::middleware('auth:sanctum')->group(function () {
     // User management
     Route::prefix('users')->group(function () {
 
-        Route::get('/deleted', [UserController::class, 'deleted'])
-            ->middleware('permission:istifadeciler');
+        Route::get('/deleted', [UserController::class, 'deleted']);
 
-        Route::get('/admins', [UserController::class, 'adminUsers'])
-            ->middleware('permission:admins');
+        Route::get('/admins', [UserController::class, 'adminUsers']);
 
-        Route::get('/dispatchers', [UserController::class, 'dispatchers'])
-            ->middleware('permission:Dispetcherlər');
+        Route::get('/dispatchers', [UserController::class, 'dispatchers']);
 
-        Route::get('/couriers', [UserController::class, 'getCouriers'])
-            ->middleware('permission:courier');
+        Route::get('/couriers', [UserController::class, 'getCouriers']);
 
-        Route::get('/corporates', [UserController::class, 'getCorporates'])
-            ->middleware('permission:istifadeciler');
+        Route::get('/corporates', [UserController::class, 'getCorporates']);
 
-        Route::get('/individuals', [UserController::class, 'getIndividuals'])
-            ->middleware('permission:istifadeciler');
+        Route::get('/individuals', [UserController::class, 'getIndividuals']);
 
-        Route::get('/', [UserController::class, 'index'])
-            ->middleware('permission:istifadeciler');
+        Route::get('/', [UserController::class, 'index']);
 
-        Route::post('/', [UserController::class, 'store'])
-            ->middleware('permission:istifadeciler');
+        Route::post('/', [UserController::class, 'store']);
 
-        Route::get('{user}', [UserController::class, 'show'])
-            ->middleware('permission:istifadeciler');
+        Route::get('{user}', [UserController::class, 'show']);
 
-        Route::put('{user}', [UserController::class, 'update'])
-            ->middleware('permission:istifadeciler');
+        Route::put('{user}', [UserController::class, 'update']);
 
-        Route::delete('{user}', [UserController::class, 'destroy'])
-            ->middleware('permission:delete-user');
+        Route::delete('{user}', [UserController::class, 'destroy']);
 
-        Route::post('{id}/assign-role', [UserController::class, 'assignRole'])
-            ->middleware('permission:Roles');
+        Route::post('{id}/assign-role', [UserController::class, 'assignRole']);
 
-        Route::get('{id}/invoices', [UserController::class, 'invoices'])
-            ->middleware('permission:Invoyslar');
+        Route::get('{id}/invoices', [UserController::class, 'invoices']);
 
-        Route::post('{id}/restore', [UserController::class, 'restore'])
-            ->middleware('permission:istifadeciler');
+        Route::post('{id}/restore', [UserController::class, 'restore']);
 
-        Route::get('/corporate/{id}', [CorporateRegisterController::class, 'show'])
-            ->middleware('permission:istifadeciler');
+        Route::get('/corporate/{id}', [CorporateRegisterController::class, 'show']);
 
-        Route::get('/corporate/{id}/edit', [CorporateRegisterController::class, 'edit'])
-            ->middleware('permission:istifadeciler');
+        Route::get('/corporate/{id}/edit', [CorporateRegisterController::class, 'edit']);
 
-        Route::post('/corporate/{id}', [CorporateRegisterController::class, 'update'])
-            ->middleware('permission:istifadeciler');
+        Route::post('/corporate/{id}', [CorporateRegisterController::class, 'update']);
 
-        Route::delete('/corporate/{id}', [CorporateRegisterController::class, 'destroy'])
-            ->middleware('permission:istifadeciler');
+        Route::delete('/corporate/{id}', [CorporateRegisterController::class, 'destroy']);
 
     });
 
@@ -242,7 +224,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('tariffs', TariffController::class);
     Route::post('/calculate-price', [TariffController::class, 'calculatePrice']);
 
-
     // Zona
     Route::apiResource('zones', ZoneController::class);
 
@@ -252,7 +233,6 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('payment-method', [OrderReportController::class, 'paymentMethodReport']);
         Route::get('invoice-payment', [InvoiceReportController::class, 'invoicePaymentStatus']);
-
 
         Route::get('revenue', [\App\Http\Controllers\Reports\RevenueReportController::class, 'index']);
     });
