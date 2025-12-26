@@ -85,44 +85,31 @@ Route::middleware('auth:sanctum')->group(function () {
     // Order management
     Route::prefix('orders')->group(function () {
 
-        Route::get('/deleted', [OrderController::class, 'deleted'])
-            ->middleware('permission:Sifarişler');
+        Route::get('/deleted', [OrderController::class, 'deleted']);
 
-        Route::get('/', [OrderController::class, 'index'])
-            ->middleware('permission:Sifarişler');
+        Route::get('/', [OrderController::class, 'index']);
 
-        Route::get('/group-by-company', [OrderController::class, 'ordersGroupedByCompany'])
-            ->middleware('permission:Sifarişler');
+        Route::get('/group-by-company', [OrderController::class, 'ordersGroupedByCompany']);
 
-        Route::post('/', [OrderController::class, 'store'])
-            ->middleware('permission:Sifariş yaratmaq');
+        Route::post('/', [OrderController::class, 'store']);
 
-        Route::post('{id}/send', [OrderController::class, 'sendOrder'])
-            ->middleware('permission:Sifariş teyini');
+        Route::post('{id}/send', [OrderController::class, 'sendOrder']);
 
-        Route::post('{id}/assign-courier', [OrderController::class, 'assignCourier'])
-            ->middleware('permission:Sifarişi kuryerə təyin etmək');
+        Route::post('{id}/assign-courier', [OrderController::class, 'assignCourier']);
 
-        Route::put('{id}/delivery', [OrderController::class, 'updateDelivery'])
-            ->middleware('permission:Sifariş statusunu dəyişmək');
+        Route::put('{id}/delivery', [OrderController::class, 'updateDelivery']);
 
-        Route::put('{order}/status', [OrderController::class, 'updateStatus'])
-            ->middleware('permission:Sifariş statusunu dəyişmək');
+        Route::put('{order}/status', [OrderController::class, 'updateStatus']);
 
-        Route::post('{id}/restore', [OrderController::class, 'restore'])
-            ->middleware('permission:Sifarişler');
+        Route::post('{id}/restore', [OrderController::class, 'restore']);
 
-        Route::post('{id}/cancel', [OrderController::class, 'cancel'])
-            ->middleware('permission:Sifariş statusunu dəyişmək');
+        Route::post('{id}/cancel', [OrderController::class, 'cancel']);
 
-        Route::get('{id}', [OrderController::class, 'show'])
-            ->middleware('permission:Sifarişler');
+        Route::get('{id}', [OrderController::class, 'show']);
 
-        Route::put('{id}', [OrderController::class, 'update'])
-            ->middleware('permission:Sifariş statusunu dəyişmək');
+        Route::put('{id}', [OrderController::class, 'update']);
 
-        Route::delete('{id}', [OrderController::class, 'destroy'])
-            ->middleware('permission:Sifariş silmək');
+        Route::delete('{id}', [OrderController::class, 'destroy']);
     });
 
     // User management
@@ -204,20 +191,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('invoice-items', InvoiceItemController::class);
 
     // System configurations
-    Route::apiResource('order-statuses', OrderStatusController::class)
-        ->middleware('permission:order-statuses');
-    Route::post('/order-statuses/reorder', [OrderStatusController::class, 'reorder'])
-        ->middleware('permission:reorder');
-    Route::apiResource('delivery-types', DeliveryTypeController::class)
-        ->middleware('permission:delivery-type');
-    Route::apiResource('package-types', PackageTypeController::class)
-        ->middleware('permission:package-types');
-    Route::apiResource('payment-methods', PaymentMethodController::class)
-        ->middleware('permission:payment-type');
-    Route::apiResource('payment-statuses', PaymentStatusController::class)
-        ->middleware('permission:payment-type');
-    Route::apiResource('extra-services', ExtraServiceController::class)
-        ->middleware('permission:extra-servis');
+    Route::apiResource('order-statuses', OrderStatusController::class);
+    Route::post('/order-statuses/reorder', [OrderStatusController::class, 'reorder']);
+    Route::apiResource('delivery-types', DeliveryTypeController::class);
+    Route::apiResource('package-types', PackageTypeController::class);
+    Route::apiResource('payment-methods', PaymentMethodController::class);
+    Route::apiResource('payment-statuses', PaymentStatusController::class);
+    Route::apiResource('extra-services', ExtraServiceController::class);
     Route::apiResource('order-sources', OrderSourceController::class);
 
     // Logs
