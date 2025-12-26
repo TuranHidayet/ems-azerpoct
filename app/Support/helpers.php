@@ -20,28 +20,35 @@ if (!function_exists('setting')) {
 if (! function_exists('getVatPercentage')) {
     function getVatPercentage(): float
     {
-        $val = DB::table('settings')->where('key', 'vat_percentage')->value('value');
-        return $val !== null ? (float)$val : 18.0;
+        $val = DB::table('settings')
+            ->where('key', 'vat_percentage')
+            ->value('value');
+
+        return $val !== null ? (float) $val : 18.0;
     }
 }
 
 if (! function_exists('generateInvoiceNumber')) {
     function generateInvoiceNumber(): string
     {
-        $year = now()->format('Y');
+        $year = now()->year;
 
-        $last = \App\Models\FinancialInvoice::query()
+        $lastInvoiceNumber = DB::table('financial_invoices')
             ->whereYear('created_at', $year)
             ->orderByDesc('id')
             ->value('invoice_number');
 
-        $seq = 0;
-        if ($last && preg_match('/^INV-' . $year . '-(\d{4,})$/', $last, $m)) {
-            $seq = (int)$m[1];
+        $lastSeq = 0;
+
+        if ($lastInvoiceNumber &&
+            preg_match('/^INV-' . $year . '-(\d+)$/', $lastInvoiceNumber, $m)
+        ) {
+            $lastSeq = (int) $m[1];
         }
 
-        $next = $seq + 1;
-        return sprintf('INV-%s-%04d', $year, $next);
+        $nextSeq = $lastSeq + 1;
+
+        return sprintf('INV-%d-%05d', $year, $nextSeq);
     }
 }
 

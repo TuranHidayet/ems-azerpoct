@@ -9,12 +9,10 @@ use App\Models\Order;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 
 class ChatMessageController extends Controller
 {
-    /**
-     * Hər sifariş üçün bütün chat mesajlarını qaytarır.
-     */
     public function index(Request $request, int $orderId): JsonResponse
     {
         $user = Auth::user();
@@ -25,14 +23,19 @@ class ChatMessageController extends Controller
             ->orderBy('created_at', 'asc')
             ->get();
 
+        Log::info('Sifariş üzrə chat mesajları əldə edildi', [
+            'user_id' => $user->id,
+            'order_id' => $order->id,
+        ]);
+
         return response()->json([
-            'status'  => true,
-            'message' => 'Mesajlar uğurla əldə edildi.',
-            'data'    => [
+            'status' => 'success',
+            'message' => 'Mesajlar uğurla əldə edildi',
+            'data' => [
                 'order_id' => $order->id,
                 'messages' => $messages,
             ],
-        ], 200);
+        ]);
     }
 
     public function userChats(Request $request): JsonResponse
@@ -45,10 +48,15 @@ class ChatMessageController extends Controller
         } elseif ($role === 'dispatcher' || $role === 'admin') {
             $orders = Order::pluck('id');
         } else {
+            Log::warning('İcazəsiz istifadəçi chat siyahısına daxil olmağa cəhd etdi', [
+                'user_id' => $user->id,
+                'role' => $role,
+            ]);
+
             return response()->json([
-                'status'  => false,
-                'message' => 'Bu əməliyyatı yerinə yetirməyə icazəniz yoxdur.',
-                'data'    => null,
+                'status' => 'error',
+                'message' => 'Bu əməliyyatı yerinə yetirməyə icazəniz yoxdur',
+                'data' => null,
             ], 403);
         }
 
@@ -58,23 +66,33 @@ class ChatMessageController extends Controller
             ->get()
             ->groupBy('order_id');
 
-        return response()->json([
-            'status'  => true,
-            'message' => 'İstifadəçiyə aid bütün sifarişlərin chatları əldə edildi.',
-            'data'    => $messages,
-        ], 200);
-    }
+        Log::info('İstifadəçiyə aid chatlar əldə edildi', [
+            'user_id' => $user->id,
+            'role' => $role,
+        ]);
 
+        return response()->json([
+            'status' => 'success',
+            'message' => 'İstifadəçiyə aid bütün sifarişlərin chatları əldə edildi',
+            'data' => $messages,
+        ]);
+    }
 
     public function store(StoreMessageRequest $request, int $orderId): JsonResponse
     {
         $user = Auth::user();
 
-        if ((int)$orderId !== (int)$request->input('order_id')) {
+        if ((int) $orderId !== (int) $request->input('order_id')) {
+            Log::warning('Order ID uyğunsuzluğu ilə mesaj göndərilməyə cəhd edildi', [
+                'user_id' => $user->id,
+                'url_order_id' => $orderId,
+                'body_order_id' => $request->input('order_id'),
+            ]);
+
             return response()->json([
-                'status'  => false,
-                'message' => 'URL-dəki order ID ilə request body-dəki order ID uyğun gəlmir.',
-                'data'    => null,
+                'status' => 'error',
+                'message' => 'URL-dəki sifariş ID-si ilə göndərilən məlumat uyğun gəlmir',
+                'data' => null,
             ], 422);
         }
 
@@ -82,53 +100,68 @@ class ChatMessageController extends Controller
 
         if (!$order->courier) {
             return response()->json([
-                'status'  => false,
-                'message' => 'Bu sifarişə hələ kuryer təyin olunmayıb, mesaj göndərmək mümkün deyil.',
-                'data'    => null,
+                'status' => 'error',
+                'message' => 'Bu sifariş üçün kuryer təyin edilməyib',
+                'data' => null,
             ], 403);
         }
 
         $roleName = optional($user->role)->name;
 
-        $isCourier    = $roleName === 'courier';
+        $isCourier = $roleName === 'courier';
         $isDispatcher = $roleName === 'dispatcher';
-        $isAdmin      = $roleName === 'admin';
+        $isAdmin = $roleName === 'admin';
 
         if (!$isCourier && !$isDispatcher && !$isAdmin) {
+            Log::warning('İcazəsiz rol mesaj göndərməyə cəhd etdi', [
+                'user_id' => $user->id,
+                'role' => $roleName,
+                'order_id' => $order->id,
+            ]);
+
             return response()->json([
-                'status'  => false,
-                'message' => 'Yalnız kuryer və dispetçer mesaj göndərə bilər.',
-                'data'    => null,
+                'status' => 'error',
+                'message' => 'Mesaj göndərmək üçün icazəniz yoxdur',
+                'data' => null,
             ], 403);
         }
 
         if ($isCourier && $order->courier->id !== $user->id) {
+            Log::warning('Kuryer başqa sifarişə mesaj göndərməyə cəhd etdi', [
+                'user_id' => $user->id,
+                'order_id' => $order->id,
+            ]);
+
             return response()->json([
-                'status'  => false,
-                'message' => 'Bu sifariş üzrə mesaj göndərməyə icazəniz yoxdur.',
-                'data'    => null,
+                'status' => 'error',
+                'message' => 'Bu sifariş üzrə mesaj göndərməyə icazəniz yoxdur',
+                'data' => null,
             ], 403);
         }
 
-        if ($isCourier) {
-            $receiverId = $order->created_by ?? $order->user_id;
-        } else {
-            $receiverId = $order->courier->id;
-        }
+        $receiverId = $isCourier
+            ? ($order->created_by ?? $order->user_id)
+            : $order->courier->id;
 
         $message = ChatMessage::create([
-            'order_id'    => $order->id,
-            'sender_id'   => $user->id,
+            'order_id' => $order->id,
+            'sender_id' => $user->id,
             'receiver_id' => $receiverId,
-            'text'        => $request->input('text'),
-            'is_read'     => false,
+            'text' => $request->input('text'),
+            'is_read' => false,
         ]);
 
+        Log::info('Chat mesajı göndərildi', [
+            'order_id' => $order->id,
+            'sender_id' => $user->id,
+            'receiver_id' => $receiverId,
+            'message_id' => $message->id,
+        ]);
 
         return response()->json([
-            'status'  => true,
-            'message' => 'Mesaj uğurla göndərildi.',
-            'data'    => $message,
+            'status' => 'success',
+            'message' => 'Mesaj uğurla göndərildi',
+            'data' => $message,
         ], 201);
     }
 }
