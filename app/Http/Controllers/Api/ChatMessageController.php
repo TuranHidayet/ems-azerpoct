@@ -10,6 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use App\Events\MessageSent;
 
 class ChatMessageController extends Controller
 {
@@ -150,6 +151,8 @@ class ChatMessageController extends Controller
             'text' => $request->input('text'),
             'is_read' => false,
         ]);
+
+        event(new MessageSent($message));
 
         Log::info('Chat mesajı göndərildi', [
             'order_id' => $order->id,
