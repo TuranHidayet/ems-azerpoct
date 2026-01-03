@@ -15,6 +15,7 @@ use App\Models\Zone;
 use App\Models\Role;
 use App\Services\OrderCancelService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -696,6 +697,154 @@ class OrderController extends Controller
             'status' => true,
             'message' => "Order #{$order->id} statusu {$oldStatus} → {$newStatus->key} oldu.",
             'data' => $order->load('status')
+        ]);
+    }
+
+    public function bulkInOffice(Request $request)
+    {
+        $validated = $request->validate([
+            'barcodes'   => 'required|array|min:1',
+            'barcodes.*' => 'string'
+        ]);
+
+        $inOfficeStatus = OrderStatus::where('key', 'in_office')->firstOrFail();
+
+        $orders = Order::whereIn('invoice_number', $validated['barcodes'])
+            ->with('status')
+            ->get();
+
+        if ($orders->isEmpty()) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Heç bir sifariş tapılmadı'
+            ], 404);
+        }
+
+        $updated = [];
+        $skipped = [];
+
+        DB::transaction(function () use ($orders, $inOfficeStatus, &$updated, &$skipped) {
+            foreach ($orders as $order) {
+
+                $oldStatus = $order->status?->key;
+
+                if (!in_array($oldStatus, ['picked_up', 'assigned'])) {
+                    $skipped[] = [
+                        'order_id' => $order->id,
+                        'reason'   => "Status uyğun deyil: {$oldStatus}"
+                    ];
+                    continue;
+                }
+
+                $order->update([
+                    'status_id' => $inOfficeStatus->id,
+                    'courier_id' => null,
+                ]);
+
+                event(new OrderStatusChanged(
+                    $order,
+                    $oldStatus,
+                    $inOfficeStatus->key
+                ));
+
+                Log::info("Sifariş ofisə qəbul edildi", [
+                    'order_id' => $order->id,
+                    'old' => $oldStatus,
+                    'new' => 'in_office',
+                    'by' => auth()->id(),
+                ]);
+
+                $updated[] = $order->id;
+            }
+        });
+
+        CacheService::clearByPrefix('orders');
+
+        return response()->json([
+            'status'  => true,
+            'message' => 'Toplu ofisə qəbul tamamlandı',
+            'data' => [
+                'updated_orders' => $updated,
+                'skipped' => $skipped
+            ]
+        ]);
+    }
+
+    public function bulkAssignCourierFromOffice(Request $request)
+    {
+        $validated = $request->validate([
+            'barcodes'   => 'required|array|min:1',
+            'barcodes.*' => 'string',
+            'courier_id' => 'required|exists:users,id',
+        ]);
+
+        $deliveringStatus = OrderStatus::where('key', 'order_delivering')->firstOrFail();
+
+        $orders = Order::whereIn('invoice_number', $validated['barcodes'])
+            ->with('status')
+            ->get();
+
+        if ($orders->isEmpty()) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Sifariş tapılmadı'
+            ], 404);
+        }
+
+        $updated = [];
+        $skipped = [];
+
+        DB::transaction(function () use (
+            $orders,
+            $validated,
+            $deliveringStatus,
+            &$updated,
+            &$skipped
+        ) {
+            foreach ($orders as $order) {
+
+                $oldStatus = $order->status?->key;
+
+                if ($oldStatus !== 'in_office') {
+                    $skipped[] = [
+                        'order_id' => $order->id,
+                        'invoice'  => $order->invoice_number,
+                        'reason'   => "Status uyğun deyil: {$oldStatus}"
+                    ];
+                    continue;
+                }
+
+                $order->update([
+                    'courier_id' => $validated['courier_id'],
+                    'status_id'  => $deliveringStatus->id,
+                ]);
+
+                event(new OrderStatusChanged(
+                    $order,
+                    $oldStatus,
+                    'order_delivering'
+                ));
+
+                Log::info('Ofisdən kuryerə verildi', [
+                    'order_id'  => $order->id,
+                    'invoice'   => $order->invoice_number,
+                    'courier_id'=> $validated['courier_id'],
+                    'by'        => auth()->id(),
+                ]);
+
+                $updated[] = $order->id;
+            }
+        });
+
+        CacheService::clearByPrefix('orders');
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Sifarişlər kuryerə verildi və çatdırılmaya çıxarıldı',
+            'data' => [
+                'updated_orders' => $updated,
+                'skipped' => $skipped
+            ]
         ]);
     }
 

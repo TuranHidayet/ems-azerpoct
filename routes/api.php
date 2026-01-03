@@ -90,6 +90,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('{id}/assign-courier', [OrderController::class, 'assignCourier']);
         Route::put('{id}/delivery', [OrderController::class, 'updateDelivery']);
         Route::put('{order}/status', [OrderController::class, 'updateStatus']);
+        Route::post('bulk-in-office', [OrderController::class, 'bulkInOffice']);
+        Route::post('bulk-assign-courier', [OrderController::class, 'bulkAssignCourierFromOffice']);
         Route::post('{id}/restore', [OrderController::class, 'restore']);
         Route::post('{id}/cancel', [OrderController::class, 'cancel']);
         Route::get('{id}', [OrderController::class, 'show']);
