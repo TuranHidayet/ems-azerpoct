@@ -49,6 +49,8 @@ Route::prefix('auth')->group(function () {
     Route::post('send-otp', [AuthController::class, 'sendOtp']);
     Route::post('verify-otp', [AuthController::class, 'verifyOtp']);
     Route::post('/register/corporate', [CorporateRegisterController::class, 'store']);
+    Route::post('/forgot-password', [AuthController::class, 'forgotPasswordEmail']);
+    Route::post('/reset-password', [AuthController::class, 'resetPassword']);
 });
 
 // Protected routes

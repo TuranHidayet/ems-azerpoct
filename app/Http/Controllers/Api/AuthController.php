@@ -7,6 +7,9 @@ use Illuminate\Http\Request;
 use App\Http\Requests\RegisterUserRequest;
 use App\Http\Requests\LoginUserRequest;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use App\Mail\ResetPasswordMail;
 use App\Models\Profile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
@@ -352,4 +355,78 @@ class AuthController extends Controller
             ]
         ]);
     }
+
+    public function forgotPasswordEmail(Request $request)
+    {
+        $request->validate([
+            'email' => 'required|email|exists:users,email',
+        ]);
+
+        $user = User::where('email', $request->email)->first();
+
+        $token = Str::random(60);
+
+        DB::table('password_reset_tokens')->updateOrInsert(
+            ['email' => $request->email],
+            [
+                'token' => Hash::make($token),
+                'created_at' => Carbon::now(),
+                'expires_at' => Carbon::now()->addMinutes(30)
+            ]
+        );
+
+        Mail::to($request->email)->send(new ResetPasswordMail($token));
+
+        Log::info('Şifrə sıfırlama email göndərildi', ['user_id' => $user->id, 'email' => $user->email]);
+
+        Log::info('TEST RESET TOKEN', ['token' => $token]);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Şifrə sıfırlama linki email-ə göndərildi.'
+        ]);
+    }
+
+    public function resetPassword(Request $request)
+    {
+        $request->validate([
+            'email' => 'required|email|exists:users,email',
+            'token' => 'required|string',
+            'password' => 'required|string|min:6|confirmed',
+        ]);
+
+        $reset = DB::table('password_reset_tokens')
+            ->where('email', $request->email)
+            ->first();
+
+        if (Carbon::parse($reset->expires_at)->isPast()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Token vaxtı keçib. Yenidən sorğu göndərin.'
+            ], 400);
+        }
+
+        if (!$reset || !Hash::check($request->token, $reset->token)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Token səhvdir və ya vaxtı keçib.'
+            ], 400);
+        }
+
+        $user = User::where('email', $request->email)->first();
+
+        $user->update([
+            'password' => Hash::make($request->password)
+        ]);
+
+        DB::table('password_reset_tokens')->where('email', $request->email)->delete();
+
+        Log::info('Şifrə yeniləndi', ['user_id' => $user->id, 'email' => $user->email]);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Şifrə uğurla yeniləndi.'
+        ]);
+    }
+
 }
