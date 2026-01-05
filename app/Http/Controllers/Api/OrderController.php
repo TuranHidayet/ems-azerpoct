@@ -634,13 +634,14 @@ class OrderController extends Controller
         $order = Order::with('status')->find($id);
 
         if (!$order) {
-            Log::warning("Sifariş tapılmadı (delivery update): #{$id}");
             return response()->json([
                 'status' => false,
                 'message' => 'Sifariş tapılmadı',
                 'data' => null
             ], 404);
         }
+
+        $oldStatus = $order->status?->key;
 
         $validated = $request->validated();
 
@@ -650,27 +651,25 @@ class OrderController extends Controller
             $imageName = 'signature_' . time() . '_' . uniqid() . '.png';
 
             Storage::disk('public')->put('uploads/orders/signatures/' . $imageName, base64_decode($imageData));
-
-            if ($order->receiver_signature && Storage::disk('public')->exists($order->receiver_signature)) {
-                Storage::disk('public')->delete($order->receiver_signature);
-            }
-
             $validated['receiver_signature'] = asset('storage/uploads/orders/signatures/' . $imageName);
         }
 
-        if ($order->status && $order->status->key === 'delivered') {
+        if ($order->status?->key !== 'delivered') {
+            $validated['status_id'] = OrderStatus::where('key', 'delivered')->value('id');
             $validated['delivered_at'] = now();
         }
 
         $order->update($validated);
 
-        CacheService::clearByPrefix('orders');
+        if ($oldStatus !== 'delivered') {
+            event(new OrderStatusChanged($order, $oldStatus, 'delivered'));
+        }
 
-        Log::info("Sifariş çatdırılma məlumatları yeniləndi: #{$id}", $validated);
+        CacheService::clearByPrefix('orders');
 
         return response()->json([
             'status' => true,
-            'message' => 'Çatdırılma məlumatları uğurla yeniləndi',
+            'message' => 'Sifariş çatdırıldı',
             'data' => $order->fresh()
         ]);
     }

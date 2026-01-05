@@ -117,6 +117,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/corporate/{id}', [CorporateRegisterController::class, 'destroy']);
     });
 
+    Route::post('/device-token', [UserController::class, 'saveDeviceToken']);
     Route::get('/corporate-users/search', [UserController::class, 'searchCorporate']);
 
     // Role & Permission management

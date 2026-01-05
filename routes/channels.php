@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\Order;
-use Illuminate\Support\Facades\Auth;
 
 Broadcast::channel('chat.order.{orderId}', function ($user, $orderId) {
     $order = Order::find($orderId);

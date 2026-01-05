@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateUserRequest;
 use App\Models\ApiKey;
 use App\Models\Role;
+use App\Models\UserDevice;
 use Illuminate\Http\Request;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
@@ -276,6 +277,33 @@ class UserController extends Controller
         return response()->json([
             'status' => true,
             'data' => $individuals
+        ]);
+    }
+
+    public function saveDeviceToken(Request $request)
+    {
+        $request->validate([
+            'device_type' => 'required|in:android,ios,web',
+            'fcm_token'   => 'required|string',
+        ]);
+
+        $user = auth()->user();
+
+        $device = UserDevice::updateOrCreate(
+            [
+                'user_id'    => $user->id,
+                'fcm_token'  => $request->fcm_token,
+            ],
+            [
+                'device_type'  => $request->device_type,
+                'last_used_at' => now(),
+            ]
+        );
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Cihaz token-i uğurla yadda saxlandı.',
+            'data' => $device
         ]);
     }
 

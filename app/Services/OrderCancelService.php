@@ -7,6 +7,7 @@ use App\Models\OrderStatus;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Auth\Access\AuthorizationException;
 use Exception;
+use App\Events\OrderStatusChanged;
 
 class OrderCancelService
 {
@@ -22,34 +23,16 @@ class OrderCancelService
             ]);
 
             if ($order->cancelled_at) {
-
-                Log::warning('Təkrar sifariş ləğv cəhdi', [
-                    'order_id' => $order->id,
-                    'user_id' => $user->id,
-                ]);
-
                 throw new Exception('Sifariş artıq ləğv edilib');
             }
 
             if ($actor === 'customer') {
 
                 if ($order->user_id !== $user->id) {
-
-                    Log::error('Müştəri başqa sifarişi ləğv etməyə cəhd etdi', [
-                        'order_id' => $order->id,
-                        'user_id' => $user->id,
-                    ]);
-
                     throw new AuthorizationException('Bu sifarişi ləğv etmək icazən yoxdur');
                 }
 
                 if (!in_array($order->status->key, ['new', 'pending'])) {
-
-                    Log::warning('Müştəri icazəsiz statusda ləğv cəhdi etdi', [
-                        'order_id' => $order->id,
-                        'status' => $order->status->key,
-                    ]);
-
                     throw new Exception('Bu statusda sifarişi ləğv etmək mümkün deyil');
                 }
 
@@ -58,16 +41,11 @@ class OrderCancelService
                 $roleKey = $user->role?->name;
 
                 if (!in_array($roleKey, ['admin', 'dispatcher'])) {
-
-                    Log::error('İcazəsiz staff sifarişi ləğv etməyə cəhd etdi', [
-                        'order_id' => $order->id,
-                        'user_id' => $user->id,
-                        'role' => $roleKey,
-                    ]);
-
                     throw new AuthorizationException('Sifarişi ləğv etmək səlahiyyətin yoxdur');
                 }
             }
+
+            $oldStatus = $order->status?->key;
 
             $cancelledStatusId = OrderStatus::where('key', 'cancelled')->value('id');
 
@@ -77,6 +55,12 @@ class OrderCancelService
                 'cancelled_by'  => $actor,
                 'cancel_reason' => $reason,
             ]);
+
+            event(new OrderStatusChanged(
+                $order,
+                $oldStatus,
+                'cancelled'
+            ));
 
             Log::info('Sifariş uğurla ləğv edildi', [
                 'order_id' => $order->id,

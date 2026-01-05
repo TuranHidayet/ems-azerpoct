@@ -54,4 +54,8 @@ return [
         'sender' => env('SMS_SENDER'),
         'api_url' => env('SMS_API_URL'),
     ],
+
+    'fcm' => [
+        'server_key' => env('FCM_SERVER_KEY'),
+    ],
 ];
