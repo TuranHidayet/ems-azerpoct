@@ -123,11 +123,9 @@ class TariffController extends Controller
             'weight'            => 'required|numeric|min:0'
         ]);
 
-        // Statik koordinatlar (ofis və ya başlanğıc nöqtəsi)
         $startLat = env('START_LAT', 40.4093);
         $startLng = env('START_LNG', 49.8671);
 
-        // Google Directions API ilə real məsafə
         $distance = $this->getGoogleDistance(
             $startLat,
             $startLng,
@@ -142,7 +140,6 @@ class TariffController extends Controller
             ], 500);
         }
 
-        // Order obyektini tarif hesablamasına göndəririk
         $orderObj = (object)[
             'distance_km'      => $distance,
             'weight'           => $request->weight,
@@ -173,6 +170,24 @@ class TariffController extends Controller
 
     public function calculatePriceInternal($order)
     {
+        $packageName = $order->packageType->translations
+            ->where('locale', app()->getLocale())
+            ->first()
+            ->name ?? '';
+
+        $packageName = trim(mb_strtolower($packageName, 'UTF-8'));
+
+        $weight = $order->weight ?: match ($packageName) {
+            'bağlama' => 1,
+            'məktub'  => 0.3,
+            default   => config('orders.default_weight', 1),
+        };
+
+        if (!$order->weight) {
+            $order->weight = $weight;
+            $order->save();
+        }
+
         $zone = Zone::where('km_limit', '>=', $order->distance_km)
             ->orderBy('km_limit')
             ->first();
@@ -195,15 +210,15 @@ class TariffController extends Controller
         $tariff = Tariff::where('zone_id', $zone->id)
             ->where('delivery_type_id', $order->delivery_type_id)
             ->where('package_type_id', $order->package_type_id)
-            ->where('weight_min', '<=', $order->weight)
-            ->where('weight_max', '>=', $order->weight)
+            ->where('weight_min', '<=', $weight)
+            ->where('weight_max', '>=', $weight)
             ->first();
 
         Log::info('Tariff search', [
             'zone_id' => $zone->id,
             'delivery_type_id' => $order->delivery_type_id,
             'package_type_id' => $order->package_type_id,
-            'weight' => $order->weight,
+            'weight' => $weight,
             'found' => $tariff ? 'yes' : 'no'
         ]);
 
