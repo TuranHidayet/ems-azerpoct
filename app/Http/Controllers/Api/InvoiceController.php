@@ -10,28 +10,17 @@ use App\Models\Invoice;
 use App\Models\Order;
 use Illuminate\Support\Facades\Log;
 use Picqer\Barcode\BarcodeGeneratorPNG;
+use App\Services\InvoiceFilterService;
 
 class InvoiceController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, InvoiceFilterService $filterService)
     {
-
-        $locale = $request->query('lang', app()->getLocale());
-
-        $invoices = Invoice::with([
-            'order' => function ($q) use ($locale) {
-                $q->with([
-                    'deliveryType.translations' => fn($t) => $t->where('locale', $locale),
-                    'packageType.translations' => fn($t) => $t->where('locale', $locale),
-                    'paymentMethod.translations' => fn($t) => $t->where('locale', $locale),
-                ]);
-            },
-            'items'
-        ])->get();
+        $invoices = $filterService->filter($request->all());
 
         return response()->json([
             'status' => true,
-            'message' => 'Bütün qaimələr siyahısı.',
+            'message' => 'Qaimələr filtrə uyğun siyahılandı.',
             'data' => $invoices
         ]);
     }

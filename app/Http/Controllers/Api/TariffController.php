@@ -254,7 +254,6 @@ class TariffController extends Controller
             return null;
         }
 
-        // Metr → km
         $meters = $data['routes'][0]['legs'][0]['distance']['value'];
         return round($meters / 1000, 2);
     }

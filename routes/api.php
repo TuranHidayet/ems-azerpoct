@@ -33,7 +33,7 @@ use App\Http\Controllers\Api\{
     InvoiceNumberController,
     ChatMessageController,
     CorporateRegisterController,
-    FrontendLinkController
+    RequestsController
 };
 use App\Http\Controllers\Reports\OrderReportController;
 use App\Http\Controllers\Reports\InvoiceReportController;
@@ -217,6 +217,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/orders/{order}/chat', [ChatMessageController::class, 'index']);
     Route::get('/chat/all', [ChatMessageController::class, 'userChats']);
     Route::post('/orders/{order}/chat', [ChatMessageController::class, 'store']);
+
+    // Requests
+    Route::get('/requests', [RequestsController::class, 'index']);
+    Route::get('/requests/{id}', [RequestsController::class, 'show']);
+    Route::post('/requests', [RequestsController::class, 'store']);
+    Route::patch('/requests/{id}/status', [RequestsController::class, 'updateStatus']);
+    Route::delete('/requests/{id}', [RequestsController::class, 'destroy']);
 });
 
 Route::middleware(['apiKey'])->post('/create-api-key', [UserController::class, 'createApiKey']);
