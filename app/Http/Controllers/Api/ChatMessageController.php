@@ -85,7 +85,6 @@ class ChatMessageController extends Controller
 
         $order = Order::with('courier')->findOrFail($orderId);
 
-        // İcazə yoxlamaları (sənin kodun tam uyğundur)
         $roleName = optional($user->role)->name;
         $isCourier = $roleName === 'courier';
         $isDispatcher = $roleName === 'dispatcher';
@@ -115,7 +114,6 @@ class ChatMessageController extends Controller
             'is_read' => false,
         ]);
 
-        // Event çağırılır, Pusher vasitəsilə yayımlanacaq
         event(new MessageSent($message));
 
         return response()->json([
