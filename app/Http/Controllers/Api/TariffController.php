@@ -140,11 +140,19 @@ class TariffController extends Controller
             ], 500);
         }
 
+        $packageType = \App\Models\PackageType::find($request->package_type_id);
+
+        $packageName = $packageType->translations
+            ->where('locale', app()->getLocale())
+            ->first()
+            ->name ?? '';
+
         $orderObj = (object)[
             'distance_km'      => $distance,
             'weight'           => $request->weight,
             'delivery_type_id' => $request->delivery_type_id,
-            'package_type_id'  => $request->package_type_id
+            'package_type_id'  => $request->package_type_id,
+            'package_name'     => trim(mb_strtolower($packageName, 'UTF-8'))
         ];
 
         $result = $this->calculatePriceInternal($orderObj);
@@ -170,23 +178,13 @@ class TariffController extends Controller
 
     public function calculatePriceInternal($order)
     {
-        $packageName = $order->packageType->translations
-            ->where('locale', app()->getLocale())
-            ->first()
-            ->name ?? '';
-
-        $packageName = trim(mb_strtolower($packageName, 'UTF-8'));
+        $packageName = $order->package_name ?? '';
 
         $weight = $order->weight ?: match ($packageName) {
             'bağlama' => 1,
             'məktub'  => 0.3,
             default   => config('orders.default_weight', 1),
         };
-
-        if (!$order->weight) {
-            $order->weight = $weight;
-            $order->save();
-        }
 
         $zone = Zone::where('km_limit', '>=', $order->distance_km)
             ->orderBy('km_limit')
@@ -257,5 +255,4 @@ class TariffController extends Controller
         $meters = $data['routes'][0]['legs'][0]['distance']['value'];
         return round($meters / 1000, 2);
     }
-
 }
