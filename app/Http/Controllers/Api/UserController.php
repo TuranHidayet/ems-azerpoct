@@ -218,41 +218,42 @@ class UserController extends Controller
         ]);
     }
 
-    public function adminUsers()
+    public function adminUsers(Request $request, UserFilterService $filterService)
     {
-        $admins = User::admins()
-            ->where('is_deleted', 0)
-            ->get();
+        $filters = array_merge($request->all(), [
+            'role' => 'admin'
+        ]);
 
         return response()->json([
+            'status' => true,
             'message' => 'Adminlər uğurla göstərildi',
-            'status' => true,
-            'data' => $admins
+            'data' => $filterService->filter($filters)
         ]);
     }
 
-    public function dispatchers()
+    public function dispatchers(Request $request, UserFilterService $filterService)
     {
-        $dispatchers = User::dispatchers()
-            ->where('is_deleted', 0)
-            ->get();
+        $filters = array_merge($request->all(), [
+            'role' => 'dispatcher'
+        ]);
 
         return response()->json([
+            'status' => true,
             'message' => 'Dispetcherlər uğurla göstərildi',
-            'status' => true,
-            'data' => $dispatchers
+            'data' => $filterService->filter($filters)
         ]);
     }
 
-    public function getCouriers()
+    public function getCouriers(Request $request, UserFilterService $filterService)
     {
-        $couriers = User::couriers()
-            ->where('is_deleted', 0)
-            ->get();
+        $filters = array_merge($request->all(), [
+            'role' => 'courier'
+        ]);
 
         return response()->json([
             'status' => true,
-            'data' => $couriers
+            'message' => 'Kuryerlər uğurla göstərildi',
+            'data' => $filterService->filter($filters)
         ]);
     }
 
