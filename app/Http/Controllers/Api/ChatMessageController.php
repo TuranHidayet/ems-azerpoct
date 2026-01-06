@@ -83,66 +83,29 @@ class ChatMessageController extends Controller
     {
         $user = Auth::user();
 
-        if ((int) $orderId !== (int) $request->input('order_id')) {
-            Log::warning('Order ID uyğunsuzluğu ilə mesaj göndərilməyə cəhd edildi', [
-                'user_id' => $user->id,
-                'url_order_id' => $orderId,
-                'body_order_id' => $request->input('order_id'),
-            ]);
-
-            return response()->json([
-                'status' => 'error',
-                'message' => 'URL-dəki sifariş ID-si ilə göndərilən məlumat uyğun gəlmir',
-                'data' => null,
-            ], 422);
-        }
-
         $order = Order::with('courier')->findOrFail($orderId);
 
-        if (!$order->courier) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Bu sifariş üçün kuryer təyin edilməyib',
-                'data' => null,
-            ], 403);
-        }
-
+        // İcazə yoxlamaları (sənin kodun tam uyğundur)
         $roleName = optional($user->role)->name;
-
         $isCourier = $roleName === 'courier';
         $isDispatcher = $roleName === 'dispatcher';
         $isAdmin = $roleName === 'admin';
 
         if (!$isCourier && !$isDispatcher && !$isAdmin) {
-            Log::warning('İcazəsiz rol mesaj göndərməyə cəhd etdi', [
-                'user_id' => $user->id,
-                'role' => $roleName,
-                'order_id' => $order->id,
-            ]);
-
             return response()->json([
                 'status' => 'error',
                 'message' => 'Mesaj göndərmək üçün icazəniz yoxdur',
-                'data' => null,
             ], 403);
         }
 
         if ($isCourier && $order->courier->id !== $user->id) {
-            Log::warning('Kuryer başqa sifarişə mesaj göndərməyə cəhd etdi', [
-                'user_id' => $user->id,
-                'order_id' => $order->id,
-            ]);
-
             return response()->json([
                 'status' => 'error',
                 'message' => 'Bu sifariş üzrə mesaj göndərməyə icazəniz yoxdur',
-                'data' => null,
             ], 403);
         }
 
-        $receiverId = $isCourier
-            ? ($order->created_by ?? $order->user_id)
-            : $order->courier->id;
+        $receiverId = $isCourier ? ($order->created_by ?? $order->user_id) : $order->courier->id;
 
         $message = ChatMessage::create([
             'order_id' => $order->id,
@@ -152,14 +115,8 @@ class ChatMessageController extends Controller
             'is_read' => false,
         ]);
 
+        // Event çağırılır, Pusher vasitəsilə yayımlanacaq
         event(new MessageSent($message));
-
-        Log::info('Chat mesajı göndərildi', [
-            'order_id' => $order->id,
-            'sender_id' => $user->id,
-            'receiver_id' => $receiverId,
-            'message_id' => $message->id,
-        ]);
 
         return response()->json([
             'status' => 'success',

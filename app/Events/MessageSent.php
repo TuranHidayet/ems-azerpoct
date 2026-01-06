@@ -19,27 +19,16 @@ class MessageSent implements ShouldBroadcast
         $this->message = $message;
     }
 
-    /**
-     * Mesaj hansı channel-ə yayılsın
-     */
     public function broadcastOn(): PrivateChannel
     {
-        return new PrivateChannel(
-            'chat.order.' . $this->message->order_id
-        );
+        return new PrivateChannel('chat.order.' . $this->message->order_id);
     }
 
-    /**
-     * Frontend üçün event adı
-     */
     public function broadcastAs(): string
     {
         return 'message.sent';
     }
 
-    /**
-     * Frontend-ə gedən data
-     */
     public function broadcastWith(): array
     {
         return [
@@ -52,3 +41,4 @@ class MessageSent implements ShouldBroadcast
         ];
     }
 }
+
