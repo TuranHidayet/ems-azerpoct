@@ -14,15 +14,8 @@ class PushNotificationService
             ->pluck('fcm_token')
             ->toArray();
 
-        Log::info('Push send attempt', [
-            'user_id' => $userId,
-            'tokens_count' => count($tokens),
-        ]);
-
         if (empty($tokens)) {
-            Log::warning('No FCM tokens found for user', [
-                'user_id' => $userId,
-            ]);
+            Log::warning('No FCM tokens found for user', ['user_id' => $userId]);
             return;
         }
 
@@ -35,15 +28,19 @@ class PushNotificationService
                 'notification' => [
                     'title' => $title,
                     'body'  => $body,
+                    'sound' => 'default',
                 ],
                 'data' => $data,
+                'priority' => 'high',
             ]);
 
-            Log::info('FCM response', [
-                'token' => substr($token, 0, 15) . '...',
-                'status' => $response->status(),
-                'body' => $response->json(),
-            ]);
+            if ($response->failed()) {
+                Log::error('FCM push failed', [
+                    'token' => substr($token, 0, 15) . '...',
+                    'status' => $response->status(),
+                    'body' => $response->json(),
+                ]);
+            }
         }
     }
 

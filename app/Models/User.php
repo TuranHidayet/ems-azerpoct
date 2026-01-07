@@ -202,6 +202,15 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->hasMany(UserDevice::class);
     }
+
+    public function notifications()
+    {
+        return $this->belongsToMany(
+            Notification::class,
+            'notification_user'
+        )->withPivot(['status', 'arrive_status'])
+            ->withTimestamps();
+    }
 }
 
 

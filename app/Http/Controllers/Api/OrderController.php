@@ -11,7 +11,7 @@ use App\Http\Requests\UpdateDeliveryRequest;
 use App\Models\OrderStatus;
 use App\Models\OrderSource;
 use App\Models\User;
-use App\Models\Zone;
+use App\Services\FirebaseService;
 use App\Models\Role;
 use App\Services\OrderCancelService;
 use Illuminate\Http\Request;
@@ -326,6 +326,10 @@ class OrderController extends Controller
 
             CacheService::clearByPrefix('orders');
             event(new OrderCreated($order));
+
+            if (app()->bound(FirebaseService::class)) {
+                app(FirebaseService::class)->sendOrderNotification($order);
+            }
 
             return response()->json([
                 'status' => 'success',

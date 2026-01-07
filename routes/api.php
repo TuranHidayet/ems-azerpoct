@@ -40,6 +40,7 @@ use App\Http\Controllers\Reports\OrderReportController;
 use App\Http\Controllers\Reports\InvoiceReportController;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Broadcast;
 
 // Public routes
 Route::prefix('auth')->group(function () {
@@ -228,6 +229,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/requests/{id}/status', [RequestsController::class, 'updateStatus']);
     Route::delete('/requests/{id}', [RequestsController::class, 'destroy']);
 });
+
+Broadcast::routes(['middleware' => ['auth:sanctum']]);
 
 Route::middleware(['apiKey'])->post('/create-api-key', [UserController::class, 'createApiKey']);
 
