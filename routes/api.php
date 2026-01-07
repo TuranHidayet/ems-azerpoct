@@ -230,8 +230,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/requests/{id}', [RequestsController::class, 'destroy']);
 });
 
-Broadcast::routes(['middleware' => ['auth:sanctum']]);
-
 Route::middleware(['apiKey'])->post('/create-api-key', [UserController::class, 'createApiKey']);
 
 Route::middleware('api_key')->prefix('external')->group(function () {
