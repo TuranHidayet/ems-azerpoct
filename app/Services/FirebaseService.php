@@ -3,6 +3,9 @@
 namespace App\Services;
 
 use Kreait\Firebase\Factory;
+use Kreait\Firebase\Messaging\CloudMessage;
+use Kreait\Firebase\Messaging\Notification;
+use Illuminate\Support\Facades\Log;
 
 class FirebaseService
 {
@@ -10,23 +13,26 @@ class FirebaseService
 
     public function __construct()
     {
-        $this->messaging = (new Factory)
-            ->withServiceAccount(config('firebase.credentials'))
-            ->createMessaging();
+        $factory = (new Factory)->withServiceAccount(config('services.fcm.service_account'));
+        $this->messaging = $factory->createMessaging();
     }
 
-    public function send($token, $title, $body, array $data = [])
+    public function sendToUser($user, $title, $body, $data = [])
     {
-        $message = [
-            'token' => $token,
-            'notification' => [
-                'title' => $title,
-                'body' => $body,
-            ],
-            'data' => array_map('strval', $data)
-        ];
+        if (!$user->fcm_token) {
+            Log::info("User {$user->id} üçün FCM token mövcud deyil");
+            return false;
+        }
 
-        return $this->messaging->send($message);
+        $message = CloudMessage::withTarget('token', $user->fcm_token)
+            ->withNotification(Notification::create($title, $body))
+            ->withData($data);
+
+        try {
+            $this->messaging->send($message);
+            Log::info("Firebase push göndərildi: User {$user->id}");
+        } catch (\Throwable $e) {
+            Log::error("Firebase push xətası: " . $e->getMessage());
+        }
     }
 }
-

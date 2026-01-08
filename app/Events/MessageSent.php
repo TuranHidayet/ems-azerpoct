@@ -2,11 +2,11 @@
 
 namespace App\Events;
 
-use App\Models\ChatMessage;
-use Illuminate\Broadcasting\PrivateChannel;
+use Illuminate\Broadcasting\Channel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
+use App\Models\ChatMessage;
 
 class MessageSent implements ShouldBroadcast
 {
@@ -19,9 +19,9 @@ class MessageSent implements ShouldBroadcast
         $this->message = $message;
     }
 
-    public function broadcastOn(): PrivateChannel
+    public function broadcastOn(): Channel
     {
-        return new PrivateChannel('chat.order.' . $this->message->order_id);
+        return new Channel('chat.order.' . $this->message->order_id);
     }
 
     public function broadcastAs(): string

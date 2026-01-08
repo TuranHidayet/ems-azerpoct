@@ -28,6 +28,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'voen',
         'contract_number',
         'contract_date',
+        'fcm_token',
     ];
 
     protected $hidden = [

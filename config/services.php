@@ -56,6 +56,6 @@ return [
     ],
 
     'fcm' => [
-        'server_key' => env('FCM_SERVER_KEY'),
+        'service_account' => storage_path('firebase/firebase-admin.json'),
     ],
 ];

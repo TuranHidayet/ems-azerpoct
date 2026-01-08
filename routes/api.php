@@ -40,6 +40,8 @@ use App\Http\Controllers\Reports\OrderReportController;
 use App\Http\Controllers\Reports\InvoiceReportController;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use App\Services\FirebaseService;
 use Illuminate\Support\Facades\Broadcast;
 
 // Public routes
@@ -228,6 +230,25 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/requests', [RequestsController::class, 'store']);
     Route::patch('/requests/{id}/status', [RequestsController::class, 'updateStatus']);
     Route::delete('/requests/{id}', [RequestsController::class, 'destroy']);
+});
+
+Route::middleware('auth:sanctum')->post('/save-fcm-token', function (Request $request) {
+
+    info('AUTH USER', [
+        'user' => $request->user()
+    ]);
+
+    $request->validate([
+        'fcm_token' => 'required|string'
+    ]);
+
+    $request->user()->update([
+        'fcm_token' => $request->fcm_token
+    ]);
+
+    return response()->json([
+        'status' => true
+    ]);
 });
 
 Route::middleware(['apiKey'])->post('/create-api-key', [UserController::class, 'createApiKey']);

@@ -21,15 +21,14 @@ class SendOrderStatusNotification
 
         $user = $order->user;
 
-        app(NotificationService::class)->sendToUser(
+        app(\App\Services\FirebaseService::class)->sendToUser(
             $user,
             'Sifariş statusu dəyişdi',
-            'Sifarişinizin yeni statusu: ' . $event->newStatus,
-            2,
+            "Sifarişinizin yeni statusu: {$event->newStatus}",
             [
                 'order_id'   => $order->id,
                 'old_status' => $event->oldStatus,
-                'new_status' => $event->newStatus
+                'new_status' => $event->newStatus,
             ]
         );
 

@@ -6,7 +6,7 @@ use Illuminate\Foundation\Support\Providers\EventServiceProvider as ServiceProvi
 use App\Events\OrderStatusChanged;
 use App\Events\OrderCreated;
 use App\Listeners\LogOrderStatusChange;
-use App\Listeners\SendOrderStatusPush;
+use App\Listeners\SendOrderStatusNotification;
 use App\Listeners\SendOrderStatusMail;
 use App\Listeners\SendOrderCreatedNotification;
 use App\Listeners\AuthEventListener;
@@ -20,7 +20,7 @@ class EventServiceProvider extends ServiceProvider
     protected $listen = [
         OrderStatusChanged::class => [
             LogOrderStatusChange::class,
-            SendOrderStatusPush::class,
+            SendOrderStatusNotification::class,
             SendOrderStatusMail::class,
         ],
 

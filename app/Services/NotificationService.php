@@ -2,32 +2,43 @@
 
 namespace App\Services;
 
-use App\Models\Notification;
-use App\Models\User;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class NotificationService
 {
-    public function sendToUser(
-        User $user,
-        string $title,
-        string $text,
-        int $type = 1,
-        array $data = []
-    ) {
-        $notification = Notification::create([
-            'title' => $title,
-            'text' => $text,
-            'type' => $type,
-            'send_status' => 1
-        ]);
+    protected string $serverKey;
 
-        $user->notifications()->attach($notification->id);
+    public function __construct()
+    {
+        $this->serverKey = config('services.fcm.server_key');
+    }
 
-        if ($user->fcm_token) {
-            app(FirebaseService::class)
-                ->send($user->fcm_token, $title, $text, $data);
+    public function sendToUser($user, string $title, string $body, int $type, array $data = []): void
+    {
+        if (!$user || !$user->fcm_token) {
+            Log::warning('FCM token yoxdur', ['user_id' => $user?->id]);
+            return;
         }
 
-        return $notification;
+        $payload = [
+            'to' => $user->fcm_token,
+            'notification' => [
+                'title' => $title,
+                'body'  => $body,
+            ],
+            'data' => array_merge($data, [
+                'type' => $type,
+            ]),
+        ];
+
+        $response = Http::withToken($this->serverKey)
+            ->post('https://fcm.googleapis.com/fcm/send', $payload);
+
+        Log::info('Firebase response', [
+            'user_id' => $user->id,
+            'status'  => $response->status(),
+            'body'    => $response->json(),
+        ]);
     }
 }
