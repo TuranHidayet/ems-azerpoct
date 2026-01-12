@@ -28,7 +28,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'voen',
         'contract_number',
         'contract_date',
-        'fcm_token',
+        'device_token',
     ];
 
     protected $hidden = [
@@ -95,7 +95,6 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->passwordLogs()->latest()->value('password');
     }
 
-
     public function links()
     {
         if (!$this->role) {
@@ -115,27 +114,30 @@ class User extends Authenticatable implements MustVerifyEmail
         parent::boot();
 
         static::creating(function ($user) {
-            if (!$user->type) {
-                $user->type = 'individual';
+
+            // Əgər courier deyilsə, type yoxla
+            $courierRoleId = Role::where('name', 'courier')->value('id');
+
+            if ($user->role_id !== $courierRoleId && !$user->type) {
+                throw new \Exception('User type must be defined before creating user');
             }
 
-            $prefix = $user->type === 'corporate' ? 'CORP' : 'IND';
+            // user_code yalnız corporate və individual üçün
+            if (in_array($user->type, ['corporate', 'individual'])) {
+                $prefix = $user->type === 'corporate' ? 'CORP' : 'IND';
 
-            $lastCode = User::where('user_code', 'like', $prefix . '-%')
-                ->orderBy('id', 'desc')
-                ->value('user_code');
+                $lastCode = User::where('user_code', 'like', $prefix . '-%')
+                    ->orderBy('id', 'desc')
+                    ->value('user_code');
 
-            if ($lastCode) {
-                $number = (int)substr($lastCode, strlen($prefix) + 1);
-                $nextNumber = $number + 1;
-            } else {
-                $nextNumber = 1;
+                $nextNumber = $lastCode
+                    ? ((int)substr($lastCode, strlen($prefix) + 1) + 1)
+                    : 1;
+
+                $user->user_code = $prefix . '-' . str_pad($nextNumber, 6, '0', STR_PAD_LEFT);
             }
-
-            $user->user_code = $prefix . '-' . str_pad($nextNumber, 6, '0', STR_PAD_LEFT);
         });
     }
-
 
     public function invoices()
     {

@@ -65,7 +65,7 @@ return [
     |
     */
 
-    'timezone' => 'UTC',
+    'timezone' => 'Asia/Baku',
 
     /*
     |--------------------------------------------------------------------------
@@ -82,7 +82,7 @@ return [
     'fallback_locale' => env('APP_FALLBACK_LOCALE', 'az'),
 
     'faker_locale' => env('APP_FAKER_LOCALE', 'az_AZ'),
-    
+
     /*
     |--------------------------------------------------------------------------
     | Encryption Key

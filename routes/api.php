@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\MyTestController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\{
     OrderController,
@@ -43,6 +44,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use App\Services\FirebaseService;
 use Illuminate\Support\Facades\Broadcast;
+
+Route::post('test-my', [MyTestController::class, 'index']);
 
 // Public routes
 Route::prefix('auth')->group(function () {
@@ -100,6 +103,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('bulk-assign-courier', [OrderController::class, 'bulkAssignCourierFromOffice']);
         Route::post('{id}/restore', [OrderController::class, 'restore']);
         Route::post('{id}/cancel', [OrderController::class, 'cancel']);
+        Route::post('/{order}/cancel-courier', [OrderController::class, 'cancelByCourier']);
         Route::get('{id}', [OrderController::class, 'show']);
         Route::put('{id}', [OrderController::class, 'update']);
         Route::delete('{id}', [OrderController::class, 'destroy']);
@@ -232,23 +236,17 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/requests/{id}', [RequestsController::class, 'destroy']);
 });
 
-Route::middleware('auth:sanctum')->post('/save-fcm-token', function (Request $request) {
-
-    info('AUTH USER', [
-        'user' => $request->user()
+Route::get('/test-notification', function () {
+    $notification = \App\Models\Notification::create([
+        'title' => 'Test',
+        'text' => 'Test mesaj',
+        'type' => 1,
+        'send_status' => 0,
+        'arrive_status' => 0,
+        'is_deleted' => 0,
+        'start_at' => null,
     ]);
-
-    $request->validate([
-        'fcm_token' => 'required|string'
-    ]);
-
-    $request->user()->update([
-        'fcm_token' => $request->fcm_token
-    ]);
-
-    return response()->json([
-        'status' => true
-    ]);
+    dd($notification);
 });
 
 Route::middleware(['apiKey'])->post('/create-api-key', [UserController::class, 'createApiKey']);

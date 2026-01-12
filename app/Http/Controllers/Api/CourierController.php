@@ -70,6 +70,7 @@ class CourierController extends Controller
                 'phone'    => $request->phone,
                 'password' => Hash::make($request->password),
                 'role_id'  => $roleId,
+                'type'     => 'individual',
             ]);
 
             $imagePath = null;

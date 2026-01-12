@@ -54,8 +54,4 @@ return [
         'sender' => env('SMS_SENDER'),
         'api_url' => env('SMS_API_URL'),
     ],
-
-    'fcm' => [
-        'service_account' => storage_path('firebase/firebase-admin.json'),
-    ],
 ];

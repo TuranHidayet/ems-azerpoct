@@ -12,6 +12,7 @@ use App\Models\OrderStatus;
 use App\Models\OrderSource;
 use App\Models\User;
 use App\Services\FirebaseService;
+use App\Services\NotificationService;
 use App\Models\Role;
 use App\Services\OrderCancelService;
 use Illuminate\Http\Request;
@@ -247,6 +248,7 @@ class OrderController extends Controller
                         'building'  => $data['sender_building'] ?? null,
                         'floor'     => $data['sender_floor'] ?? null,
                         'apartment' => $data['sender_apartment'] ?? null,
+                        'type' => $isCorporate ? 'corporate' : 'individual',
                     ]
                 );
 
@@ -483,9 +485,9 @@ class OrderController extends Controller
 
         if (!$order) {
             return response()->json([
-                'status' => false,
+                'status'  => false,
                 'message' => 'Sifariş tapılmadı',
-                'data' => null
+                'data'    => null
             ], 404);
         }
 
@@ -494,14 +496,14 @@ class OrderController extends Controller
         ]);
 
         $courier = User::where('id', $validated['courier_id'])
-            ->whereHas('role', fn($q) => $q->where('name', 'courier'))
+            ->whereHas('role', fn ($q) => $q->where('name', 'courier'))
             ->first();
 
         if (!$courier) {
             return response()->json([
-                'status' => false,
+                'status'  => false,
                 'message' => 'Seçilən istifadəçi kuryer deyil',
-                'data' => null
+                'data'    => null
             ], 422);
         }
 
@@ -512,7 +514,19 @@ class OrderController extends Controller
         $order->save();
 
         if ($oldStatus !== $order->status?->key) {
-            event(new OrderStatusChanged($order, $oldStatus, $order->status?->key));
+
+            app(NotificationService::class)->sendToUsers(
+                [$courier->id],
+                'Yeni sifariş təyin olundu',
+                "Sizə yeni sifariş təyin edildi. Sifariş №{$order->id}",
+                2
+            );
+
+//            event(new \App\Events\OrderStatusChanged(
+//                $order,
+//                $oldStatus,
+//                $order->status?->key
+//            ));
         }
 
         CacheService::clearByPrefix('orders');
@@ -520,9 +534,14 @@ class OrderController extends Controller
         Log::info("Sifarişə kuryer təyin olundu: Order #{$order->id} → Courier #{$courier->id}");
 
         return response()->json([
-            'status' => true,
+            'status'  => true,
             'message' => "Kuryer (#{$courier->id}) sifarişə (#{$order->id}) uğurla təyin olundu",
-            'data' => $order->load(['status', 'source', 'extraServices', 'courier'])
+            'data'    => $order->load([
+                'status',
+                'source',
+                'extraServices',
+                'courier'
+            ])
         ]);
     }
 
@@ -538,12 +557,7 @@ class OrderController extends Controller
         ]);
 
         if (auth()->user()->role === 'courier') {
-
-            unset($validated['courier_id']);
-
-            unset($validated['status_id']);
-
-            unset($validated['sms_notification']);
+            unset($validated['courier_id'], $validated['status_id'], $validated['sms_notification']);
         }
 
         if (!empty($validated['invoice_number'])) {
@@ -569,7 +583,6 @@ class OrderController extends Controller
                     'used_order_id' => $order->id,
                     'used_at'       => now(),
                 ]);
-
             } else {
                 $invoiceNumber = InvoiceNumber::where('number', $barcode)->first();
 
@@ -605,19 +618,37 @@ class OrderController extends Controller
             $validated['invoice_image'] = asset("storage/invoices/$imageName");
         }
 
-        $validated['picked_up_date'] = now()->toDateString();
-        $validated['picked_up_time'] = now()->format('H:i');
-
         $oldStatus = $order->status?->key;
 
-        if (!empty($validated['courier_id'])) {
+        if (!empty($validated['courier_id']) && !empty($validated['invoice_number'])) {
+            $validated['status_id'] = OrderStatus::where('key', 'picked_up')->value('id');
+            $validated['picked_up_date'] = now()->toDateString();
+            $validated['picked_up_time'] = now()->format('H:i');
+        }
+        elseif (!empty($validated['courier_id'])) {
             $validated['status_id'] = OrderStatus::where('key', 'assigned')->value('id');
         }
 
         $order->update($validated);
 
-        if (isset($validated['status_id']) && $oldStatus !== $order->status?->key) {
-            event(new OrderStatusChanged($order, $oldStatus, $order->status?->key));
+        $order->refresh();
+
+        $newStatus = $order->status?->key;
+
+        Log::info('DEBUG sendOrder', [
+            'validated' => $validated,
+            'has_status_id' => isset($validated['status_id']),
+            'oldStatus' => $oldStatus,
+            'newStatus' => $order->status?->key,
+        ]);
+
+        if ($order->wasChanged('status_id')) {
+            app(NotificationService::class)->sendToUsers(
+                [$order->user_id],
+                'Sifariş statusu dəyişdi',
+                "Sifariş #{$order->id} statusu {$oldStatus} → {$newStatus}",
+                1
+            );
         }
 
         CacheService::clearByPrefix('orders');
@@ -666,7 +697,12 @@ class OrderController extends Controller
         $order->update($validated);
 
         if ($oldStatus !== 'delivered') {
-            event(new OrderStatusChanged($order, $oldStatus, 'delivered'));
+            app(\App\Services\NotificationService::class)->sendToUsers(
+                [$order->user_id],
+                'Sifariş statusu dəyişdi',
+                "Sifariş #{$order->id} statusu {$oldStatus} → delivered",
+                1
+            );
         }
 
         CacheService::clearByPrefix('orders');
@@ -687,12 +723,21 @@ class OrderController extends Controller
         ]);
 
         $newStatus = OrderStatus::findOrFail($validated['status_id']);
+
         $order->status_id = $newStatus->id;
         $order->save();
 
         CacheService::clearByPrefix('orders');
 
-        event(new OrderStatusChanged($order, $oldStatus, $newStatus->key));
+        if ($oldStatus !== $newStatus->key) {
+
+            app(NotificationService::class)->sendToUsers(
+                [$order->user_id],
+                'Sifariş statusu dəyişdi',
+                "Sifariş #{$order->id} statusu {$oldStatus} → {$newStatus->key}",
+                1 // type: order status
+            );
+        }
 
         Log::info("Sifariş statusu yeniləndi: #{$order->id} {$oldStatus} → {$newStatus->key}");
 
@@ -728,12 +773,12 @@ class OrderController extends Controller
 
         DB::transaction(function () use ($orders, $inOfficeStatus, &$updated, &$skipped) {
             foreach ($orders as $order) {
-
                 $oldStatus = $order->status?->key;
 
                 if (!in_array($oldStatus, ['picked_up', 'assigned'])) {
                     $skipped[] = [
                         'order_id' => $order->id,
+                        'invoice'  => $order->invoice_number,
                         'reason'   => "Status uyğun deyil: {$oldStatus}"
                     ];
                     continue;
@@ -805,7 +850,6 @@ class OrderController extends Controller
             &$skipped
         ) {
             foreach ($orders as $order) {
-
                 $oldStatus = $order->status?->key;
 
                 if ($oldStatus !== 'in_office') {
@@ -825,7 +869,7 @@ class OrderController extends Controller
                 event(new OrderStatusChanged(
                     $order,
                     $oldStatus,
-                    'order_delivering'
+                    $deliveringStatus->key
                 ));
 
                 Log::info('Ofisdən kuryerə verildi', [
@@ -926,8 +970,7 @@ class OrderController extends Controller
 
         $user = auth()->user();
 
-        // Role əsasında actor təyin edirik
-        $actor = optional($user->role)->name === 'user' || optional($user->role)->name === 'corporate'
+        $actor = in_array(optional($user->role)->name, ['user', 'corporate'])
             ? 'customer'
             : 'staff';
 
@@ -939,8 +982,40 @@ class OrderController extends Controller
         );
 
         return response()->json([
-            'status' => 'ok',
+            'status' => true,
             'message' => 'Sifariş ləğv edildi',
+        ]);
+    }
+
+    public function cancelByCourier(Request $request, $orderId)
+    {
+        $courier = auth()->user();
+        $order = Order::findOrFail($orderId);
+
+        if ($order->courier_id !== $courier->id) {
+            return response()->json(['message' => 'Bu sifariş sizin üzərinizdə deyil.'], 403);
+        }
+
+        if (in_array($order->status->key, ['completed', 'cancelled'])) {
+            return response()->json(['message' => 'Bu sifariş artıq tamamlanıb və ya ləğv olunub.'], 400);
+        }
+
+        $request->validate([
+            'reason' => 'required|string|max:255',
+        ]);
+
+        $cancelStatus = OrderStatus::where('key', 'courier_cancel')->firstOrFail();
+
+        $order->status_id = $cancelStatus->id;
+        $order->courier_cancel_reason = $request->reason;
+        $order->courier_id = null;
+        $order->save();
+
+        CacheService::clearByPrefix('orders');
+
+        return response()->json([
+            'message' => 'Sifariş uğurla kuryer tərəfindən ləğv olundu.',
+            'order' => $order->load('status')
         ]);
     }
 }
