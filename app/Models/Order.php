@@ -189,4 +189,13 @@ class Order extends Model
     {
         return $this->hasOne(Rating::class, 'order_id');
     }
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function promocode()
+    {
+        return $this->belongsTo(Promocode::class);
+    }
 }

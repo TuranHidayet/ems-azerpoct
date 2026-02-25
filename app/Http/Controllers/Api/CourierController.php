@@ -3,13 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\StoreCourierRequest;
-use App\Http\Requests\UpdateCourierRequest;
-use App\Models\User;
+use App\Http\Requests\Courier\StoreCourierRequest;
+use App\Http\Requests\Courier\UpdateCourierRequest;
 use App\Models\Role;
-use Illuminate\Support\Facades\Storage;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 
 class CourierController extends Controller
 {

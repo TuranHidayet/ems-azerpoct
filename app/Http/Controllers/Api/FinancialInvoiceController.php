@@ -3,22 +3,20 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\StoreFinancialInvoiceRequest;
-use App\Http\Requests\UpdateFinancialInvoiceStatusRequest;
-use App\Http\Requests\AddExtraCostRequest;
+use App\Http\Requests\FinancialInvoice\AddExtraCostRequest;
+use App\Http\Requests\FinancialInvoice\StoreFinancialInvoiceRequest;
+use App\Http\Requests\FinancialInvoice\UpdateFinancialInvoiceStatusRequest;
+use App\Models\ExtraService;
 use App\Models\FinancialInvoice;
 use App\Models\FinancialInvoiceItem;
 use App\Models\Order;
-use App\Models\ExtraService;
+use App\Models\User;
+use App\Services\FinancialInvoiceBuilderService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Maatwebsite\Excel\Facades\Excel;
-use App\Exports\FinancialInvoiceExport;
-use App\Models\User;
-use App\Models\Setting;
-use App\Services\FinancialInvoiceBuilderService;
 use PDF;
 
 class FinancialInvoiceController extends Controller
@@ -43,7 +41,7 @@ class FinancialInvoiceController extends Controller
         $clientId = $validated['client_id'];
 
         $clients = $clientId === 'all'
-            ? User::where('is_deleted', 0)->get()
+            ? User::where('is_deleted', 0)->where('type', 'corporate')->get()
             : User::where('id', (int) $clientId)->get();
 
         $invoices = [];
@@ -56,15 +54,23 @@ class FinancialInvoiceController extends Controller
 
                 $orders = Order::where('user_id', $client->id)
                     ->where('is_invoiced', 0)
+                    ->where(function ($q) {
+                        $q->leftJoin('payment_method_translations as pmt', function ($join) {
+                            $join->on('pmt.payment_method_id', '=', 'orders.payment_method_id')
+                                ->where('pmt.lang_code', app()->getLocale());
+                        })
+                            ->where(function ($query) {
+                                $query->whereNull('orders.payment_method_id')
+                                    ->orWhere('pmt.name', 'Hesab-faktura');
+                            });
+                    })
                     ->get();
 
                 if ($orders->isEmpty()) {
                     continue;
                 }
 
-                $clientName = $client->company_name
-                    ?? $client->name
-                    ?? 'Müştəri #' . $client->id;
+                $clientName = $client->company_name ?? $client->name ?? 'Müştəri #' . $client->id;
 
                 $invoice = FinancialInvoice::create([
                     'client_id'      => $client->id,
@@ -85,7 +91,6 @@ class FinancialInvoiceController extends Controller
                     $vatAmount = round($baseAmount * ($vatPercent / 100), 2);
                     $amountWithVat = $baseAmount + $vatAmount;
 
-                    // 1️⃣ Əsas order item
                     FinancialInvoiceItem::create([
                         'financial_invoice_id' => $invoice->id,
                         'order_id'             => $order->id,
@@ -109,7 +114,6 @@ class FinancialInvoiceController extends Controller
                         'amount_with_vat'      => $amountWithVat,
                     ]);
 
-                    // 2️⃣ Extra xidmətləri ayrıca item olaraq əlavə et
                     $extraServices = DB::table('order_extra_service')
                         ->join('extra_services', 'order_extra_service.extra_service_id', '=', 'extra_services.id')
                         ->join('extra_service_translations as est', function ($join) {
@@ -148,7 +152,6 @@ class FinancialInvoiceController extends Controller
                     $order->update(['is_invoiced' => 1]);
                 }
 
-                // Yuxarı summary cəmləri hesabla
                 $invoice->recalcTotals();
 
                 $invoices[] = $invoice->load([
@@ -182,7 +185,7 @@ class FinancialInvoiceController extends Controller
 
         return response()->json([
             'message' => $clientId === 'all'
-                ? 'Bütün müştərilər üçün fakturalar yaradıldı.'
+                ? 'Bütün şirkətlər üçün fakturalar yaradıldı.'
                 : 'Hesab-faktura uğurla yaradıldı.',
             'data' => [
                 'invoices' => $invoices,

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Requests;
+namespace App\Http\Requests\FinancialInvoice;
 
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -26,6 +26,24 @@ class StoreFinancialInvoiceRequest extends FormRequest
             'order_ids.*'   => ['integer', 'exists:orders,id'],
             'notes'         => ['nullable', 'string', 'max:2000'],
             'payment_method' => ['nullable', 'string', 'max:50'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'client_id.required' => 'Müştəri seçilməyib.',
+            'period_start.date' => 'Başlanğıc tarixi düzgün formatda olmalıdır.',
+            'period_end.date' => 'Bitmə tarixi düzgün formatda olmalıdır.',
+            'period_end.after_or_equal' => 'Bitmə tarixi başlanğıc tarixindən gec və ya bərabər olmalıdır.',
+            'due_date.date' => 'Ödəniş tarixi düzgün formatda olmalıdır.',
+            'order_ids.array' => 'Sifarişlər düzgün formatda olmalıdır.',
+            'order_ids.*.integer' => 'Sifariş ID-ləri rəqəm olmalıdır.',
+            'order_ids.*.exists' => 'Seçilmiş sifariş mövcud deyil.',
+            'notes.string' => 'Qeydlər mətn formatında olmalıdır.',
+            'notes.max' => 'Qeydlər maksimum 2000 simvol ola bilər.',
+            'payment_method.string' => 'Ödəniş metodu mətn formatında olmalıdır.',
+            'payment_method.max' => 'Ödəniş metodu maksimum 50 simvol ola bilər.',
         ];
     }
 }

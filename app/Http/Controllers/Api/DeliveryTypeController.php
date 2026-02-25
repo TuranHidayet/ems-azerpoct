@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\DeliveryType\StoreDeliveryTypeRequest;
+use App\Http\Requests\DeliveryType\UpdateDeliveryTypeRequest;
 use App\Models\DeliveryType;
-use App\Http\Requests\StoreDeliveryTypeRequest;
-use App\Http\Requests\UpdateDeliveryTypeRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 

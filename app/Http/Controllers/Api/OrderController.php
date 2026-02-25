@@ -2,33 +2,33 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Events\OrderCreated;
+use App\Events\OrderStatusChanged;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Order\StoreOrderRequest;
+use App\Http\Requests\Order\UpdateDeliveryRequest;
+use App\Http\Requests\Order\UpdateOrderRequest;
 use App\Models\CompanyInvoice;
+use App\Models\InvoiceNumber;
 use App\Models\Order;
-use App\Http\Requests\StoreOrderRequest;
-use App\Http\Requests\UpdateOrderRequest;
-use App\Http\Requests\UpdateDeliveryRequest;
-use App\Models\OrderStatus;
 use App\Models\OrderSource;
+use App\Models\OrderStatus;
+use App\Models\Role;
 use App\Models\User;
+use App\Models\UserPasswordLog;
+use App\Services\CacheService;
 use App\Services\FirebaseService;
 use App\Services\NotificationService;
-use App\Models\Role;
 use App\Services\OrderCancelService;
+use App\Services\OrderFilterService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use App\Events\OrderCreated;
-use App\Events\OrderStatusChanged;
-use App\Models\UserPasswordLog;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Hash;
-use App\Services\OrderFilterService;
-use App\Services\CacheService;
-use Carbon\Carbon;
-use App\Models\InvoiceNumber;
 
 class OrderController extends Controller
 {
@@ -185,10 +185,8 @@ class OrderController extends Controller
 
             $data = $request->validated();
             $plainPassword = null;
-
             $isCorporate = $request->filled('company_name');
             $hasEmail = $request->filled('sender_email');
-
             if ($isCorporate && !$hasEmail) {
                 return response()->json([
                     'status' => 'error',
@@ -199,48 +197,29 @@ class OrderController extends Controller
             $userRoleId = Role::where('name', 'user')->value('id');
             $corporateRoleId = Role::where('name', 'corporate')->value('id');
 
+            $user = null;
+
             if ($request->has('api_user_id')) {
                 $user = User::findOrFail($request->api_user_id);
-
                 if ($hasEmail && $data['sender_email'] !== $user->email) {
                     return response()->json([
                         'status' => 'error',
                         'message' => 'API key ilə yalnız öz emailinizə sifariş yarada bilərsiniz.'
                     ], 403);
                 }
-
-                $data = array_merge($data, [
-                    'sender_name' => $user->name,
-                    'sender_phone' => $user->phone,
-                    'sender_email' => $user->email,
-                    'sender_address' => $user->address ?? $data['sender_address'],
-                    'sender_building' => $user->building ?? $data['sender_building'],
-                    'sender_floor' => $user->floor ?? $data['sender_floor'],
-                    'sender_apartment' => $user->apartment ?? $data['sender_apartment'],
-                    'company_name' => $user->role?->name === 'corporate' ? $user->name : null,
-                    'user_id' => $user->id,
-                ]);
-
             } elseif ($request->filled('user_code')) {
                 $user = User::where('user_code', $request->user_code)->firstOrFail();
-
-                $data = array_merge($data, [
-                    'sender_name' => $user->name,
-                    'sender_phone' => $user->phone,
-                    'sender_email' => $user->email,
-                    'sender_address' => $user->address,
-                    'sender_building' => $user->building,
-                    'sender_floor' => $user->floor,
-                    'sender_apartment' => $user->apartment,
-                    'company_name' => $user->role?->name === 'corporate' ? $user->name : null,
-                    'user_id' => $user->id,
-                ]);
-
             } elseif ($hasEmail) {
-                $user = User::firstOrCreate(
-                    ['email' => $data['sender_email']],
-                    [
+                $user = User::where('email', $data['sender_email'])->first();
+                if (!$user && $isCorporate) {
+                    $user = User::where('type', 'corporate')
+                        ->where('name', $data['company_name'])
+                        ->first();
+                }
+                if (!$user) {
+                    $user = User::create([
                         'name'      => $isCorporate ? $data['company_name'] : ($data['sender_name'] ?? 'İstifadəçi'),
+                        'email'     => $data['sender_email'],
                         'phone'     => $data['sender_phone'] ?? null,
                         'password'  => Hash::make($plainPassword = Str::random(10)),
                         'role_id'   => $isCorporate ? $corporateRoleId : $userRoleId,
@@ -248,25 +227,37 @@ class OrderController extends Controller
                         'building'  => $data['sender_building'] ?? null,
                         'floor'     => $data['sender_floor'] ?? null,
                         'apartment' => $data['sender_apartment'] ?? null,
-                        'type' => $isCorporate ? 'corporate' : 'individual',
-                    ]
-                );
-
-                if ($user->wasRecentlyCreated) {
+                        'type'      => $isCorporate ? 'corporate' : 'individual',
+                    ]);
                     UserPasswordLog::create([
                         'user_id' => $user->id,
                         'password' => $plainPassword,
                     ]);
                 }
+            }
 
-                $data['user_id'] = $user->id;
-                if ($isCorporate) {
-                    $data['company_name'] = $user->name;
-                }
-
+            if ($user) {
+                $data = array_merge($data, [
+                    'sender_name' => $user->name,
+                    'sender_phone' => $user->phone,
+                    'sender_email' => $data['sender_email'] ?? $user->email,
+                    'sender_address' => $user->address ?? $data['sender_address'] ?? $request->sender_address,
+                    'sender_building' => $user->building ?? $data['sender_building'] ?? null,
+                    'sender_floor' => $user->floor ?? $data['sender_floor'] ?? null,
+                    'sender_apartment' => $user->apartment ?? $data['sender_apartment'] ?? null,
+                    'company_name' => $user->role?->name === 'corporate' || $user->type === 'corporate' ? $user->name : $data['company_name'] ?? null,
+                    'user_id' => $user->id,
+                ]);
             } else {
-                $user = null;
+                $data['sender_address'] = $data['sender_address'] ?? $request->sender_address;
                 $data['user_id'] = null;
+            }
+
+            if (!$data['sender_address']) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Göndərənin ünvanı daxil edilməyib.'
+                ], 422);
             }
 
             $status = OrderStatus::where('key', 'new')->firstOrFail();
@@ -295,14 +286,12 @@ class OrderController extends Controller
                     $request->receiver_lat,
                     $request->receiver_lng
                 );
-
                 if (!$distanceKm) {
                     return response()->json([
                         'status' => false,
                         'message' => 'Məsafə hesablana bilmədi. Xahiş olunur koordinatları yoxlayın.'
                     ], 422);
                 }
-
                 $data['distance_km'] = $distanceKm;
             } else {
                 $data['distance_km'] = $request->distance_km;
@@ -317,7 +306,6 @@ class OrderController extends Controller
             $order = Order::with(['deliveryType', 'packageType', 'extraServices'])->find($order->id);
 
             $priceData = app(TariffController::class)->calculatePriceInternal($order);
-
             $totalPrice = $priceData['price'] + $order->extraServices->sum('price');
 
             $order->update([
@@ -343,7 +331,6 @@ class OrderController extends Controller
                     'user_password' => $plainPassword,
                 ],
             ], 201);
-
         } finally {
             $lock->release();
         }
@@ -719,18 +706,30 @@ class OrderController extends Controller
         $oldStatus = $order->status?->key;
 
         $validated = $request->validate([
-            'status_id' => 'required|integer|exists:order_statuses,id'
+            'status_id' => 'required|integer|exists:order_statuses,id',
+            'not_delivered_reason' => [
+                'required_if:status_id,' . OrderStatus::where('key', 'not_delivered')->value('id'),
+                'nullable',
+                'string',
+                'min:5',
+            ],
         ]);
 
         $newStatus = OrderStatus::findOrFail($validated['status_id']);
 
         $order->status_id = $newStatus->id;
+
+        if ($newStatus->key === 'not_delivered') {
+            $order->not_delivered_reason = $validated['not_delivered_reason'];
+        } else {
+            $order->not_delivered_reason = null;
+        }
+
         $order->save();
 
         CacheService::clearByPrefix('orders');
 
         if ($oldStatus !== $newStatus->key) {
-
             app(NotificationService::class)->sendToUsers(
                 [$order->user_id],
                 'Sifariş statusu dəyişdi',

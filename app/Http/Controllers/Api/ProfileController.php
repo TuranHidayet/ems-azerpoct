@@ -3,10 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\StoreProfileRequest;
-use App\Http\Requests\UpdateProfileRequest;
+use App\Http\Requests\Profile\StoreProfileRequest;
+use App\Http\Requests\Profile\UpdateProfileRequest;
 use App\Models\Profile;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 class ProfileController extends Controller
@@ -71,8 +70,8 @@ class ProfileController extends Controller
 
     public function myProfile()
     {
-        $user = auth()->user(); 
-        $profile = $user->profile; 
+        $user = auth()->user();
+        $profile = $user->profile;
 
         if (!$profile) {
             return response()->json([

@@ -3,19 +3,18 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\UpdateUserRequest;
-use App\Models\ApiKey;
+use App\Http\Requests\User\UpdateUserRequest;
 use App\Models\Role;
-use App\Models\UserDevice;
-use Illuminate\Http\Request;
 use App\Models\User;
+use App\Models\UserDevice;
+use App\Services\CacheService;
+use App\Services\UserFilterService;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Cache;
-use App\Services\UserFilterService;
-use App\Services\CacheService;
 use Illuminate\Support\Str;
-use Carbon\Carbon;
 
 class UserController extends Controller
 {

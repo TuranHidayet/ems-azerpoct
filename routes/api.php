@@ -35,15 +35,14 @@ use App\Http\Controllers\Api\{
     ChatMessageController,
     CorporateRegisterController,
     RequestsController,
-    UserDeviceController
+    UserDeviceController,
+    PromocodeController
 };
 use App\Http\Controllers\Reports\OrderReportController;
 use App\Http\Controllers\Reports\InvoiceReportController;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
-use App\Services\FirebaseService;
-use Illuminate\Support\Facades\Broadcast;
+use App\Http\Controllers\Reports\RevenueReportController;
 
 Route::post('test-my', [MyTestController::class, 'index']);
 
@@ -58,6 +57,8 @@ Route::prefix('auth')->group(function () {
     Route::post('/register/corporate', [CorporateRegisterController::class, 'store']);
     Route::post('/forgot-password', [AuthController::class, 'forgotPasswordEmail']);
     Route::post('/reset-password', [AuthController::class, 'resetPassword']);
+    Route::post('/forgot-password-sms', [AuthController::class, 'forgotPasswordOtpSms']);
+    Route::post('/reset-password-sms', [AuthController::class, 'resetPasswordWithOtpSms']);
 });
 
 // Protected routes
@@ -207,9 +208,14 @@ Route::middleware('auth:sanctum')->group(function () {
     // Reports
     Route::prefix('reports')->group(function () {
         Route::get('orders', [OrderReportController::class, 'index']);
+        Route::get('top-customers', [OrderReportController::class, 'topCustomers']);
+        Route::get('operator-orders', [OrderReportController::class, 'operatorOrders']);
+        Route::get('delivery-type-distribution', [OrderReportController::class, 'deliveryTypeReport']);
+        Route::get('cancelled-orders', [OrderReportController::class, 'cancelledOrdersReport']);
+        Route::get('invoice-payment-status', [InvoiceReportController::class, 'invoicePaymentStatus']);
         Route::get('payment-method', [OrderReportController::class, 'paymentMethodReport']);
         Route::get('invoice-payment', [InvoiceReportController::class, 'invoicePaymentStatus']);
-        Route::get('revenue', [\App\Http\Controllers\Reports\RevenueReportController::class, 'index']);
+        Route::get('revenue', [RevenueReportController::class, 'index']);
     });
 
     // Courier Payments
@@ -234,6 +240,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/requests', [RequestsController::class, 'store']);
     Route::patch('/requests/{id}/status', [RequestsController::class, 'updateStatus']);
     Route::delete('/requests/{id}', [RequestsController::class, 'destroy']);
+
+    //  Promocode
+    Route::apiResource('promocodes', PromocodeController::class);
+    Route::post('promocode/apply', [PromocodeController::class, 'apply']);
 });
 
 Route::get('/test-notification', function () {

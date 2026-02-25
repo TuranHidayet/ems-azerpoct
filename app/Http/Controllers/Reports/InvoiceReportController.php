@@ -20,7 +20,7 @@ class InvoiceReportController extends Controller
 
         return response()->json([
             'status' => true,
-            'message' => 'Hesab-faktura üzrə ödənişlərin icra vəziyyəti',
+            'message' => 'Hesab-faktura üzrə ödənişlərin icra vəziyyəti və gecikənlər',
             'data' => $data
         ]);
     }

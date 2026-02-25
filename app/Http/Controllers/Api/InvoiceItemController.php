@@ -3,14 +3,14 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\StoreInvoiceItemRequest;
-use App\Http\Requests\UpdateInvoiceItemRequest;
+use App\Http\Requests\InvoiceItem\StoreInvoiceItemRequest;
+use App\Http\Requests\InvoiceItem\UpdateInvoiceItemRequest;
 use App\Models\InvoiceItem;
 use Illuminate\Support\Facades\Log;
 
 class InvoiceItemController extends Controller
 {
-    
+
     public function index()
     {
         $items = InvoiceItem::with('invoice.order')->get();

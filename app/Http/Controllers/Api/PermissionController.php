@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\StorePermissionRequest;
+use App\Http\Requests\Permission\StorePermissionRequest;
 use App\Models\Permission;
 use Illuminate\Support\Facades\Log;
 

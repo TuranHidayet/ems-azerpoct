@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Services\Payments\KapitalService;
+use Illuminate\Support\Facades\Log;
 
 class PaymentController extends Controller
 {
@@ -108,9 +109,46 @@ class PaymentController extends Controller
      */
     public function success(Request $request)
     {
-        $id = $request->query('ID');
+        $id = $request->query('ID') ?? $request->query('id');
+        $status = $request->query('STATUS') ?? $request->query('status');
 
-        $payment = Payment::where('transaction_id', $id)->firstOrFail();
+        Log::info('Payment success page visited', [
+            'id' => $id,
+            'status' => $status,
+            'all_params' => $request->all()
+        ]);
+
+        if (!$id) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Transaction ID is required'
+            ], 400);
+        }
+
+        $payment = Payment::where('transaction_id', $id)
+            ->orWhere('merchant_order_id', $id)
+            ->first();
+
+        if (!$payment) {
+            Log::warning('Payment not found on success page', [
+                'transaction_id' => $id
+            ]);
+
+            return response()->json([
+                'transaction_id' => $id,
+                'status' => 'pending',
+                'message' => 'Payment is processing. Please wait...'
+            ]);
+        }
+
+        if ($status === 'FullyPaid' || $status === 'Approved') {
+            return response()->json([
+                'transaction_id' => $id,
+                'status' => 'paid',
+                'message' => 'Payment successful',
+                'order_id' => $payment->order_id
+            ]);
+        }
 
         return response()->json([
             'transaction_id' => $id,
@@ -123,10 +161,10 @@ class PaymentController extends Controller
                 2 => 'Payment successful',
                 3 => 'Payment declined',
                 default => 'Payment is processing',
-            }
+            },
+            'order_id' => $payment->order_id
         ]);
     }
-
 
     /**
      * Payment status (frontend üçün)

@@ -2,69 +2,63 @@
 
 namespace App\Services\Reports;
 
-use Illuminate\Support\Facades\Log;
+use App\Models\FinancialInvoice;
+use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
 
 class InvoiceReportService
 {
-    /**
-     * Hesab-faktura üzrə ödənişlərin icra vəziyyəti
-     *
-     * Statuslara görə:
-     * - paid (ödənilib)
-     * - pending (gözləmədə)
-     */
     public function getInvoicePaymentStatus()
     {
-        Log::info('Financial invoice report request received.');
+        $today = Carbon::today();
 
-        $invoices = \App\Models\FinancialInvoice::all();
+        $totalInvoices = FinancialInvoice::count();
+        $totalAmount = FinancialInvoice::sum('total_with_vat');
 
-        $totalAmount = $invoices->sum('total_with_vat');
-        $totalInvoices = $invoices->count();
+        $paidInvoices = FinancialInvoice::where('status', 'paid')
+            ->select(DB::raw('COUNT(*) as count'), DB::raw('SUM(total_with_vat) as amount'))
+            ->first();
 
-        // Paid
-        $paidInvoices = $invoices->filter(fn($invoice) => $invoice->status === 'paid');
-        $paidAmount = $paidInvoices->sum('total_with_vat');
-        $paidCount = $paidInvoices->count();
+        $pendingInvoices = FinancialInvoice::where('status', '!=', 'paid')
+            ->where('due_date', '>=', $today)
+            ->select(DB::raw('COUNT(*) as count'), DB::raw('SUM(total_with_vat) as amount'))
+            ->first();
 
-        // Pending
-        $pendingInvoices = $invoices->filter(fn($invoice) => $invoice->status !== 'paid');
-        $pendingAmount = $pendingInvoices->sum('total_with_vat');
-        $pendingCount = $pendingInvoices->count();
+        $overdueInvoices = FinancialInvoice::where('status', '!=', 'paid')
+            ->where('due_date', '<', $today)
+            ->select(DB::raw('COUNT(*) as count'), DB::raw('SUM(total_with_vat) as amount'))
+            ->first();
 
-        // Faizlər
-        $paidAmountPercentage = $totalAmount > 0 ? round(($paidAmount / $totalAmount) * 100, 2) : 0;
-        $pendingAmountPercentage = $totalAmount > 0 ? round(($pendingAmount / $totalAmount) * 100, 2) : 0;
+        $paidCount = $paidInvoices->count ?? 0;
+        $paidAmount = $paidInvoices->amount ?? 0;
 
-        $paidCountPercentage = $totalInvoices > 0 ? round(($paidCount / $totalInvoices) * 100, 2) : 0;
-        $pendingCountPercentage = $totalInvoices > 0 ? round(($pendingCount / $totalInvoices) * 100, 2) : 0;
+        $pendingCount = $pendingInvoices->count ?? 0;
+        $pendingAmount = $pendingInvoices->amount ?? 0;
 
-        Log::info('Financial invoice statistics calculated', [
-            'total_amount' => $totalAmount,
-            'total_invoices' => $totalInvoices,
-            'paid_amount' => $paidAmount,
-            'paid_count' => $paidCount,
-            'pending_amount' => $pendingAmount,
-            'pending_count' => $pendingCount,
-        ]);
+        $overdueCount = $overdueInvoices->count ?? 0;
+        $overdueAmount = $overdueInvoices->amount ?? 0;
 
         return [
-            'total_amount' => $totalAmount,
             'total_invoices' => $totalInvoices,
+            'total_amount' => $totalAmount,
             'paid' => [
                 'count' => $paidCount,
-                'percentage' => $paidCountPercentage,
                 'amount' => $paidAmount,
-                'amount_percentage' => $paidAmountPercentage
+                'count_percentage' => $totalInvoices > 0 ? round(($paidCount / $totalInvoices) * 100, 2) : 0,
+                'amount_percentage' => $totalAmount > 0 ? round(($paidAmount / $totalAmount) * 100, 2) : 0
             ],
             'pending' => [
                 'count' => $pendingCount,
-                'percentage' => $pendingCountPercentage,
                 'amount' => $pendingAmount,
-                'amount_percentage' => $pendingAmountPercentage
+                'count_percentage' => $totalInvoices > 0 ? round(($pendingCount / $totalInvoices) * 100, 2) : 0,
+                'amount_percentage' => $totalAmount > 0 ? round(($pendingAmount / $totalAmount) * 100, 2) : 0
+            ],
+            'overdue' => [
+                'count' => $overdueCount,
+                'amount' => $overdueAmount,
+                'count_percentage' => $totalInvoices > 0 ? round(($overdueCount / $totalInvoices) * 100, 2) : 0,
+                'amount_percentage' => $totalAmount > 0 ? round(($overdueAmount / $totalAmount) * 100, 2) : 0
             ]
         ];
     }
-
-
 }

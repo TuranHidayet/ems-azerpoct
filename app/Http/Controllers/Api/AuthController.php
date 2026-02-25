@@ -2,24 +2,24 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\SmsHelper;
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use App\Http\Requests\RegisterUserRequest;
-use App\Http\Requests\LoginUserRequest;
-use App\Models\User;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
+use App\Http\Requests\Auth\LoginUserRequest;
+use App\Http\Requests\Auth\RegisterUserRequest;
 use App\Mail\ResetPasswordMail;
 use App\Models\Profile;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Log;
+use App\Models\User;
 use App\Models\UserOtp;
-use Illuminate\Auth\Events\Registered;
-use Illuminate\Support\Str;
 use Carbon\Carbon;
+use Illuminate\Auth\Events\Registered;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
-use App\Helpers\SmsHelper;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
@@ -39,6 +39,7 @@ class AuthController extends Controller
             'floor' => $data['floor'] ?? null,
             'apartment' => $data['apartment'] ?? null,
             'voen' => $data['voen'] ?? null,
+            'type'     => 'individual',
         ]);
 
         Profile::create([
@@ -262,7 +263,6 @@ class AuthController extends Controller
 
             $sendCount = $otp->attempts;
         } else {
-            // 4. Yeni OTP yarat
             $otpCode = rand(100000, 999999);
             $otp = $user->otps()->create([
                 'otp_code' => $otpCode,
@@ -429,4 +429,134 @@ class AuthController extends Controller
         ]);
     }
 
+    public function forgotPasswordOtpSms(Request $request)
+    {
+        $request->validate([
+            'phone' => 'required|exists:users,phone',
+        ]);
+
+        $user = User::where('phone', $request->phone)->first();
+
+        // Son OTP yoxla
+        $otpRecord = UserOtp::where('user_id', $user->id)->latest()->first();
+
+        // Əgər blok var
+        if ($otpRecord && $otpRecord->blocked_until && Carbon::parse($otpRecord->blocked_until)->isFuture()) {
+            $remainingMinutes = Carbon::parse($otpRecord->blocked_until)->diffInMinutes(now());
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Çox sayda OTP göndərmə cəhdi. Yenidən cəhd etmək üçün gözləyin.',
+                'remaining_minutes' => $remainingMinutes
+            ], 429);
+        }
+
+        // Əgər mövcud OTP varsa, limit yoxla
+        if ($otpRecord) {
+            if ($otpRecord->attempts >= 5) {
+                $otpRecord->update([
+                    'blocked_until' => now()->addHour()
+                ]);
+
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'OTP göndərmə limiti keçilib. 1 saat sonra yenidən cəhd edin.',
+                    'remaining_minutes' => 60
+                ], 429);
+            }
+
+            if ($otpRecord->updated_at && Carbon::parse($otpRecord->updated_at)->diffInSeconds(now()) < 30) {
+                $remainingSeconds = 30 - Carbon::parse($otpRecord->updated_at)->diffInSeconds(now());
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'OTP göndərmə üçün gözləyin.',
+                    'remaining_seconds' => $remainingSeconds
+                ], 429);
+            }
+
+            // Yeni OTP yaradılır
+            $otpCode = rand(100000, 999999);
+            $otpRecord->update([
+                'otp_code' => $otpCode,
+                'attempts' => $otpRecord->attempts + 1,
+                'expires_at' => now()->addMinutes(3),
+            ]);
+            $sendCount = $otpRecord->attempts;
+        } else {
+            // İlk dəfə OTP yaradılır
+            $otpCode = rand(100000, 999999);
+            $otpRecord = UserOtp::create([
+                'user_id' => $user->id,
+                'otp_code' => $otpCode,
+                'attempts' => 1,
+                'expires_at' => now()->addMinutes(3),
+                'blocked_until' => null
+            ]);
+            $sendCount = 1;
+        }
+
+        // SMS göndər
+        SmsHelper::sendSmsOtp($user->phone, "Şifrə yeniləmə kodunuz: $otpRecord->otp_code");
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'OTP kod nömrəyə göndərildi.',
+            'data' => [
+                'user_id' => $user->id,
+                'phone' => $user->phone,
+                'remaining_attempts' => 5 - $sendCount
+            ]
+        ]);
+    }
+
+    public function resetPasswordWithOtpSms(Request $request)
+    {
+        $request->validate([
+            'phone' => 'required|exists:users,phone',
+            'otp' => 'required|string',
+            'password' => 'required|string|min:6|confirmed',
+        ]);
+
+        $user = User::where('phone', $request->phone)->first();
+
+        if (!$user) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'İstifadəçi tapılmadı.'
+            ], 404);
+        }
+
+        $otpRecord = UserOtp::where('user_id', $user->id)
+            ->where('expires_at', '>', now())
+            ->latest()
+            ->first();
+
+        if (!$otpRecord) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'OTP tapılmadı və ya vaxtı keçib.'
+            ], 400);
+        }
+
+        // OTP yoxlanışı
+        if ($otpRecord->otp_code != $request->otp) {
+            // limit yoxlama / səhv sayını artırmaq istəsək burada əlavə edə bilərik
+            return response()->json([
+                'status' => 'error',
+                'message' => 'OTP yanlışdır.'
+            ], 400);
+        }
+
+        // Şifrəni yenilə
+        $user->update([
+            'password' => Hash::make($request->password)
+        ]);
+
+        // OTP-ni sil
+        $otpRecord->delete();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Şifrə uğurla yeniləndi.'
+        ]);
+    }
 }

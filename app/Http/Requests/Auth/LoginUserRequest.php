@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Requests;
+namespace App\Http\Requests\Auth;
 
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -24,6 +24,16 @@ class LoginUserRequest extends FormRequest
         return [
             'email' => 'required|email',
             'password' => 'required|string'
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'email.required' => 'Email daxil edilməyib.',
+            'email.email' => 'Email düzgün formatda olmalıdır.',
+            'password.required' => 'Şifrə daxil edilməyib.',
+            'password.string' => 'Şifrə mətn formatında olmalıdır.',
         ];
     }
 }

@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ExtraService\StoreExtraServiceRequest;
+use App\Http\Requests\ExtraService\UpdateExtraServiceRequest;
 use App\Models\ExtraService;
-use App\Http\Requests\StoreExtraServiceRequest;
-use App\Http\Requests\UpdateExtraServiceRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
